@@ -6,7 +6,6 @@ const humanizeJobSchema = new mongoose.Schema(
     halusJobId: {
       type: String,
       required: true,
-      unique: true,
       index: true
     },
 
@@ -27,21 +26,18 @@ const humanizeJobSchema = new mongoose.Schema(
       default: "pending"
     },
 
-    // Number of words submitted by the user
     wordCount: {
       type: Number,
       default: 0,
       min: 0
     },
 
-    // Humanizer credits deducted for this job
     creditsCharged: {
       type: Number,
       default: 0,
       min: 0
     },
 
-    // Words charged by the Halus provider
     wordsCharged: {
       type: Number,
       default: 0
@@ -63,4 +59,3 @@ const humanizeJobSchema = new mongoose.Schema(
 );
 
 export default mongoose.model("HumanizeJob", humanizeJobSchema);
-
