@@ -537,6 +537,54 @@ if ("serviceWorker" in navigator) {
 <script src="landing.js"></script>
 <script src="script.js"></script>
 
+<!-- SCROLL REVEAL / WORD-BY-WORD TEXT ANIMATION -->
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) return;
+
+  const revealTargets = document.querySelectorAll(
+    ".section-heading, .feature-card, .process-step, .comparison-card, .price-box, .faq-item, .final-cta > *"
+  );
+
+  revealTargets.forEach((element, index) => {
+    element.classList.add("scroll-reveal");
+    element.style.setProperty("--reveal-delay", `${(index % 4) * 90}ms`);
+  });
+
+  /* Reveal selected headings and supporting copy word by word, like text being written. */
+  const writingTargets = document.querySelectorAll(
+    ".section-heading h2, .section-heading p, .feature-card h3, .feature-card p, .process-step h3, .process-step p, .faq-item h3, .faq-item p, .final-cta h2, .final-cta p"
+  );
+
+  writingTargets.forEach((element) => {
+    if (element.dataset.wordsReady) return;
+    const words = element.textContent.trim().split(/\s+/);
+    element.textContent = "";
+    words.forEach((word, index) => {
+      const span = document.createElement("span");
+      span.className = "write-word";
+      span.textContent = word;
+      span.style.setProperty("--word-index", index);
+      element.appendChild(span);
+      if (index < words.length - 1) element.appendChild(document.createTextNode(" "));
+    });
+    element.dataset.wordsReady = "true";
+  });
+
+  const observer = new IntersectionObserver((entries, obs) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add("is-visible");
+      obs.unobserve(entry.target);
+    });
+  }, { threshold: 0.14, rootMargin: "0px 0px -35px 0px" });
+
+  revealTargets.forEach((element) => observer.observe(element));
+  writingTargets.forEach((element) => observer.observe(element));
+});
+</script>
+
 <!-- PAGE SCRIPTS -->
 <script>
 document.getElementById("currentYear").textContent =
