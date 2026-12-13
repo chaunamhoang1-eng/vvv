@@ -1,1504 +1,1008 @@
-
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>PlagX – AI Detection & Plagiarism Checker</title>
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
 
-  <meta name="description" content="Check your documents with PlagX. Get AI detection insights and plagiarism similarity reports for essays, assignments and research papers.">
-  <meta name="keywords" content="PlagX, AI detector, plagiarism checker, AI detection, similarity report">
-  <meta name="author" content="PlagX">
-  <meta name="theme-color" content="#080d1c">
+  <link
+    rel="manifest"
+    href="/manifest.json"
+  >
 
-  <link rel="icon" type="image/png" href="https://plagxdetector.com/favicon.png">
-  <link rel="apple-touch-icon" href="https://plagxdetector.com/favicon.png">
+  <meta
+    name="theme-color"
+    content="#2563eb"
+  >
 
-  <meta property="og:title" content="PlagX – AI Detection & Plagiarism Checker">
-  <meta property="og:description" content="AI detection insights and plagiarism reports with PlagX.">
-  <meta property="og:image" content="https://plagxdetector.com/og-image.png">
-  <meta property="og:url" content="https://plagxdetector.com">
-  <meta property="og:type" content="website">
+  <title>
+    PlagX – AI Detection & Plagiarism Checker
+  </title>
 
-  <meta name="twitter:card" content="summary_large_image">
 
-  <link rel="stylesheet" href="landing.css">
+  <meta
+    name="description"
+    content="PlagX provides fast and accurate AI detection and plagiarism checking. Upload essays, assignments, and documents to get instant originality reports."
+  >
 
-  <style>
-    :root {
-      --bg: #080d1c;
-      --surface: #10182b;
-      --surface2: #141f36;
-      --blue: #5685ff;
-      --purple: #9867ff;
-      --text: #f4f6ff;
-      --muted: #9ca9c2;
-      --border: rgba(255,255,255,.09);
-    }
+  <meta
+    name="keywords"
+    content="PlagX, AI detector, plagiarism checker, Turnitin alternative"
+  >
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+  <meta
+    name="author"
+    content="PlagX"
+  >
 
-    html {
-      scroll-behavior: smooth;
-    }
 
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: Inter, Arial, sans-serif;
-      line-height: 1.6;
-      overflow-x: hidden;
-    }
+  <!-- FAVICON -->
 
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
+  <link
+    rel="icon"
+    type="image/png"
+    href="https://plagxdetector.com/favicon.png"
+  >
 
-    button {
-      font: inherit;
-      cursor: pointer;
-    }
+  <link
+    rel="apple-touch-icon"
+    href="https://plagxdetector.com/favicon.png"
+  >
 
-    .navbar {
-      position: sticky;
-      top: 0;
-      z-index: 1000;
-      width: 100%;
-      min-height: 76px;
-      padding: 12px 7%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 25px;
-      background: rgba(8,13,28,.92);
-      backdrop-filter: blur(18px);
-      border-bottom: 1px solid var(--border);
-    }
 
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 24px;
-      font-weight: 800;
-    }
+  <!-- OPEN GRAPH -->
 
-    .logo img {
-      width: 38px;
-      height: 38px;
-      object-fit: contain;
-    }
+  <meta
+    property="og:title"
+    content="PlagX – AI Detection & Plagiarism Checker"
+  >
 
-    .logo span {
-      background: linear-gradient(90deg,#fff,#7ea3ff);
-      -webkit-background-clip: text;
-      color: transparent;
-    }
+  <meta
+    property="og:description"
+    content="Check AI-written content and plagiarism instantly with PlagX."
+  >
 
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 32px;
-    }
+  <meta
+    property="og:image"
+    content="https://plagxdetector.com/og-image.png"
+  >
 
-    .nav-links a {
-      color: var(--muted);
-      font-size: 14px;
-      transition: .2s;
-    }
+  <meta
+    property="og:url"
+    content="https://plagxdetector.com"
+  >
 
-    .nav-links a:hover {
-      color: white;
-    }
+  <meta
+    property="og:type"
+    content="website"
+  >
 
-    .auth-buttons {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
 
-    .btn-login,
-    .btn-register {
-      padding: 10px 19px;
-      border-radius: 9px;
-      font-size: 14px;
-      font-weight: 700;
-    }
+  <!-- TWITTER -->
 
-    .btn-login {
-      color: white;
-      border: 1px solid var(--border);
-    }
+  <meta
+    name="twitter:card"
+    content="summary_large_image"
+  >
 
-    .btn-register,
-    .primary-btn {
-      background: linear-gradient(110deg,#477aff,#855bff);
-      color: white;
-      box-shadow: 0 8px 25px rgba(76,111,255,.23);
-    }
+  <meta
+    name="twitter:title"
+    content="PlagX – AI & Plagiarism Checker"
+  >
 
-    .referral-banner {
-      max-width: 1120px;
-      margin: 22px auto 0;
-      padding: 0 20px;
-    }
+  <meta
+    name="twitter:description"
+    content="AI detection and plagiarism reports in seconds."
+  >
 
-    .referral-banner-content {
-      padding: 18px 23px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 20px;
-      border: 1px solid rgba(126,104,255,.3);
-      border-radius: 15px;
-      background: linear-gradient(110deg,rgba(75,104,255,.13),rgba(144,83,255,.12));
-    }
+  <meta
+    name="twitter:image"
+    content="https://plagxdetector.com/og-image.png"
+  >
 
-    .referral-label {
-      font-size: 11px;
-      color: #b9a6ff;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      margin-bottom: 5px;
-    }
 
-    .referral-text h2 {
-      font-size: 18px;
-      margin-bottom: 3px;
-    }
+  <!-- MAIN CSS -->
 
-    .referral-text p {
-      color: var(--muted);
-      font-size: 13px;
-    }
+  <link
+    rel="stylesheet"
+    href="landing.css"
+  >
 
-    .referral-actions {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .referral-btn {
-      border: none;
-      border-radius: 8px;
-      padding: 10px 18px;
-      background: #765eff;
-      color: white;
-      font-weight: 700;
-    }
-
-    .hide-referral {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      font-size: 11px;
-    }
-
-    .hero {
-      max-width: 1150px;
-      margin: auto;
-      padding: 95px 22px 75px;
-      text-align: center;
-      position: relative;
-    }
-
-    .hero-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 15px;
-      border: 1px solid rgba(103,132,255,.3);
-      border-radius: 30px;
-      color: #b5c5ff;
-      background: rgba(76,111,255,.1);
-      font-size: 12px;
-      font-weight: 700;
-      margin-bottom: 25px;
-    }
-
-    .hero h1 {
-      max-width: 850px;
-      margin: auto;
-      font-size: clamp(40px,6.5vw,76px);
-      line-height: 1.08;
-      letter-spacing: -3px;
-      font-weight: 850;
-    }
-
-    .gradient-text {
-      background: linear-gradient(100deg,#6d9aff,#a477ff);
-      -webkit-background-clip: text;
-      color: transparent;
-    }
-
-    .hero .subtitle {
-      max-width: 670px;
-      margin: 23px auto 30px;
-      color: var(--muted);
-      font-size: 17px;
-      line-height: 1.8;
-    }
-
-    .hero-actions {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 13px;
-    }
-
-    .primary-btn,
-    .secondary-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 14px 25px;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 750;
-      border: 1px solid transparent;
-      transition: .2s;
-    }
-
-    .primary-btn:hover,
-    .secondary-btn:hover {
-      transform: translateY(-2px);
-    }
-
-    .secondary-btn {
-      border-color: var(--border);
-      background: var(--surface);
-      color: white;
-    }
-
-    .hero-note {
-      margin-top: 16px;
-      color: #8290aa;
-      font-size: 12px;
-    }
-
-    .hero-preview {
-      max-width: 850px;
-      margin: 65px auto 0;
-      padding: 13px;
-      border: 1px solid rgba(117,145,255,.24);
-      border-radius: 20px;
-      background: linear-gradient(135deg,rgba(75,111,255,.15),rgba(139,85,255,.08));
-      box-shadow: 0 25px 90px rgba(0,0,0,.35);
-    }
-
-    .preview-window {
-      background: #10182b;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      text-align: left;
-    }
-
-    .preview-top {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .preview-dots {
-      display: flex;
-      gap: 6px;
-    }
-
-    .preview-dots span {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #596782;
-    }
-
-    .preview-body {
-      padding: 28px;
-      display: grid;
-      grid-template-columns: 1fr 220px;
-      gap: 25px;
-    }
-
-    .preview-document {
-      padding: 18px;
-      background: #17233b;
-      border-radius: 10px;
-    }
-
-    .preview-document h3 {
-      font-size: 15px;
-      margin-bottom: 15px;
-    }
-
-    .document-line {
-      height: 8px;
-      margin: 12px 0;
-      background: #34425d;
-      border-radius: 5px;
-    }
-
-    .document-line.short {
-      width: 60%;
-    }
-
-    .document-line.medium {
-      width: 80%;
-    }
-
-    .document-highlight {
-      height: 9px;
-      width: 75%;
-      margin: 12px 0;
-      border-radius: 5px;
-      background: rgba(93,135,255,.55);
-    }
-
-    .preview-score {
-      padding: 18px;
-      border-radius: 10px;
-      background: #17233b;
-    }
-
-    .score-label {
-      color: var(--muted);
-      font-size: 12px;
-      margin-bottom: 10px;
-    }
-
-    .score-number {
-      font-size: 38px;
-      font-weight: 800;
-      color: #82a4ff;
-    }
-
-    .score-caption {
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    .score-bar {
-      height: 7px;
-      border-radius: 10px;
-      background: #34425d;
-      margin-top: 15px;
-      overflow: hidden;
-    }
-
-    .score-bar span {
-      display: block;
-      width: 35%;
-      height: 100%;
-      background: linear-gradient(90deg,#5385ff,#a16dff);
-    }
-
-    .trust-strip {
-      padding: 28px 20px 55px;
-      text-align: center;
-    }
-
-    .trust-strip p {
-      color: var(--muted);
-      font-size: 12px;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-    }
-
-    .trust-items {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 35px;
-      margin-top: 20px;
-      color: #a8b4ca;
-      font-weight: 700;
-      font-size: 14px;
-    }
-
-    .section {
-      padding: 85px 22px;
-    }
-
-    .section-inner {
-      max-width: 1100px;
-      margin: auto;
-    }
-
-    .section-heading {
-      text-align: center;
-      max-width: 700px;
-      margin: 0 auto 48px;
-    }
-
-    .section-heading .eyebrow {
-      color: #9b8bff;
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-    }
-
-    .section-heading h2 {
-      margin: 12px 0;
-      font-size: clamp(30px,4vw,43px);
-      line-height: 1.2;
-      letter-spacing: -1px;
-    }
-
-    .section-heading p {
-      color: var(--muted);
-      font-size: 15px;
-    }
-
-    .features-showcase {
-      background: linear-gradient(180deg,rgba(20,31,54,.45),transparent);
-    }
-
-    .features-container {
-      max-width: 1100px;
-      margin: auto;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 55px;
-      align-items: center;
-    }
-
-    .features-text h2 {
-      font-size: 37px;
-      margin-bottom: 30px;
-    }
-
-    .feature-item {
-      display: flex;
-      gap: 16px;
-      margin-bottom: 25px;
-    }
-
-    .feature-item .icon {
-      width: 43px;
-      height: 43px;
-      flex-shrink: 0;
-      display: grid;
-      place-items: center;
-      background: rgba(85,119,255,.14);
-      border: 1px solid rgba(103,132,255,.2);
-      border-radius: 12px;
-      font-size: 20px;
-    }
-
-    .feature-item h3 {
-      font-size: 16px;
-      margin-bottom: 5px;
-    }
-
-    .feature-item p {
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.8;
-    }
-
-    .features-image {
-      padding: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      border-radius: 17px;
-    }
-
-    .features-image img {
-      width: 100%;
-      display: block;
-      border-radius: 10px;
-      object-fit: cover;
-    }
-
-    .feature-grid {
-      display: grid;
-      grid-template-columns: repeat(3,1fr);
-      gap: 18px;
-    }
-
-    .feature-card {
-      padding: 26px;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      background: var(--surface);
-      transition: .2s;
-    }
-
-    .feature-card:hover {
-      transform: translateY(-5px);
-      border-color: rgba(104,132,255,.4);
-    }
-
-    .feature-card .card-icon {
-      font-size: 25px;
-      margin-bottom: 17px;
-    }
-
-    .feature-card h3 {
-      font-size: 17px;
-      margin-bottom: 9px;
-    }
-
-    .feature-card p {
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.8;
-    }
-
-    .how-it-works {
-      background: rgba(17,27,48,.55);
-    }
-
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(4,1fr);
-      gap: 18px;
-    }
-
-    .step {
-      padding: 25px 18px;
-      text-align: center;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      border-radius: 14px;
-    }
-
-    .step-icon {
-      width: 52px;
-      height: 52px;
-      margin: 0 auto 15px;
-      display: grid;
-      place-items: center;
-      border-radius: 15px;
-      background: rgba(91,119,255,.15);
-      font-size: 23px;
-    }
-
-    .step h3 {
-      font-size: 16px;
-      margin-bottom: 7px;
-    }
-
-    .step p {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .comparison {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-    }
-
-    .comparison-card {
-      padding: 28px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 15px;
-    }
-
-    .comparison-card.highlight {
-      border-color: rgba(103,132,255,.4);
-      background: linear-gradient(145deg,rgba(70,103,220,.13),rgba(128,85,220,.1));
-    }
-
-    .comparison-card h3 {
-      font-size: 19px;
-      margin-bottom: 20px;
-    }
-
-    .comparison-card ul {
-      list-style: none;
-    }
-
-    .comparison-card li {
-      color: var(--muted);
-      font-size: 14px;
-      padding: 9px 0;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .pricing {
-      background: linear-gradient(180deg,rgba(20,31,54,.45),transparent);
-    }
-
-    .pricing-grid {
-      display: grid;
-      grid-template-columns: repeat(4,1fr);
-      gap: 16px;
-      align-items: stretch;
-    }
-
-    .price-box {
-      padding: 27px 20px;
-      border-radius: 15px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      text-align: center;
-    }
-
-    .price-box.popular {
-      border-color: #718cff;
-      background: linear-gradient(160deg,rgba(67,102,220,.18),rgba(128,85,220,.12));
-    }
-
-    .popular-label {
-      display: inline-block;
-      margin: -12px auto 15px;
-      padding: 5px 12px;
-      background: #647dff;
-      color: white;
-      border-radius: 20px;
-      font-size: 10px;
-      font-weight: 800;
-    }
-
-    .price-box h3 {
-      font-size: 25px;
-      margin-bottom: 8px;
-    }
-
-    .price-box p {
-      color: var(--muted);
-      font-size: 12px;
-      min-height: 45px;
-    }
-
-    .price-box .price-detail {
-      margin: 15px 0 20px;
-      font-size: 12px;
-      color: #b8c7ff;
-    }
-
-    .price-box .cta {
-      width: 100%;
-      margin-top: auto;
-      padding: 12px;
-      border: 0;
-      border-radius: 9px;
-      background: linear-gradient(110deg,#477aff,#855bff);
-      color: white;
-      font-weight: 750;
-    }
-
-    .pricing-note {
-      text-align: center;
-      color: var(--muted);
-      font-size: 12px;
-      margin-top: 25px;
-    }
-
-    .faq-list {
-      max-width: 800px;
-      margin: auto;
-    }
-
-    .faq-item {
-      padding: 20px;
-      margin-bottom: 12px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-    }
-
-    .faq-item h3 {
-      font-size: 15px;
-      margin-bottom: 8px;
-    }
-
-    .faq-item p {
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.8;
-    }
-
-    .final-cta {
-      max-width: 1050px;
-      margin: 30px auto 85px;
-      padding: 55px 25px;
-      text-align: center;
-      border-radius: 20px;
-      border: 1px solid rgba(111,135,255,.3);
-      background: linear-gradient(110deg,rgba(65,103,230,.2),rgba(136,81,225,.17));
-    }
-
-    .final-cta h2 {
-      font-size: clamp(28px,4vw,40px);
-      margin-bottom: 12px;
-    }
-
-    .final-cta p {
-      color: var(--muted);
-      margin-bottom: 25px;
-      font-size: 14px;
-    }
-
-    .footer {
-      padding: 35px 7%;
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 15px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .footer a {
-      color: #aabfff;
-    }
-
-    .popup-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 2000;
-      background: rgba(0,0,0,.72);
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .popup-box {
-      width: 100%;
-      max-width: 400px;
-      padding: 28px;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: #111b30;
-      position: relative;
-    }
-
-    .popup-header {
-      font-size: 19px;
-      font-weight: 800;
-      margin-bottom: 15px;
-    }
-
-    .popup-box p,
-    .popup-box li {
-      color: var(--muted);
-      font-size: 13px;
-      margin-bottom: 10px;
-    }
-
-    .popup-box ul {
-      padding-left: 20px;
-    }
-
-    .close-btn {
-      position: absolute;
-      right: 15px;
-      top: 10px;
-      background: none;
-      color: white;
-      border: none;
-      font-size: 25px;
-    }
-
-    .discord-btn {
-      display: block;
-      margin-top: 20px;
-      text-align: center;
-      padding: 12px;
-      border-radius: 9px;
-      background: #5865f2;
-      color: white;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .no-thanks {
-      text-align: center;
-      color: var(--muted);
-      font-size: 12px;
-      margin-top: 14px;
-      cursor: pointer;
-    }
-
-    @media(max-width:900px) {
-      .pricing-grid {
-        grid-template-columns: repeat(2,1fr);
-      }
-
-      .features-container {
-        gap: 30px;
-      }
-
-      .steps {
-        grid-template-columns: repeat(2,1fr);
-      }
-    }
-
-    @media(max-width:650px) {
-      .navbar {
-        padding: 12px 5%;
-        flex-wrap: wrap;
-      }
-
-      .nav-links {
-        order: 3;
-        width: 100%;
-        justify-content: center;
-        gap: 22px;
-      }
-
-      .auth-buttons {
-        gap: 7px;
-      }
-
-      .btn-login,
-      .btn-register {
-        padding: 8px 12px;
-        font-size: 12px;
-      }
-
-      .logo {
-        font-size: 21px;
-      }
-
-      .hero {
-        padding: 70px 20px 55px;
-      }
-
-      .hero h1 {
-        letter-spacing: -1.5px;
-      }
-
-      .hero .subtitle {
-        font-size: 14px;
-      }
-
-      .hero-preview {
-        margin-top: 40px;
-      }
-
-      .preview-body {
-        grid-template-columns: 1fr;
-        padding: 15px;
-      }
-
-      .preview-score {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-
-      .preview-score .score-bar {
-        flex: 1;
-        margin-top: 0;
-      }
-
-      .trust-items {
-        gap: 15px;
-        font-size: 11px;
-      }
-
-      .section {
-        padding: 65px 20px;
-      }
-
-      .features-container,
-      .comparison {
-        grid-template-columns: 1fr;
-      }
-
-      .feature-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .steps {
-        grid-template-columns: repeat(2,1fr);
-      }
-
-      .pricing-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .referral-banner-content {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-
-      .referral-actions {
-        align-items: flex-start;
-      }
-
-      .final-cta {
-        margin: 20px 15px 60px;
-      }
-
-      .footer {
-        flex-direction: column;
-        text-align: center;
-      }
-    }
-
-    @media(max-width:380px) {
-      .nav-links {
-        gap: 14px;
-      }
-
-      .nav-links a {
-        font-size: 12px;
-      }
-
-      .steps {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
 </head>
+
 
 <body>
 
-<!-- NAVBAR -->
+
+<!-- ================= NAVBAR ================= -->
+
 <header class="navbar">
-  <a href="/" class="logo">
-    <img src="logo.png" alt="PlagX logo">
-    <span>PlagX</span>
-  </a>
+
+  <div class="logo">
+
+    <img
+      src="logo.png"
+      alt="PlagX"
+    >
+
+    <span>
+      PlagX
+    </span>
+
+  </div>
+
 
   <nav class="nav-links">
-    <a href="#features">Features</a>
-    <a href="#how-it-works">How it works</a>
-    <a href="#pricing">Pricing</a>
-    <a href="#faq">FAQ</a>
+
+    <a href="#features">
+      Features
+    </a>
+
+    <a href="#pricing">
+      Pricing
+    </a>
+
+    <a href="#faq">
+      FAQ
+    </a>
+
   </nav>
 
+
   <div class="auth-buttons">
-    <a href="/login.html" class="btn-login">Login</a>
-    <a href="/register.html" class="btn-register">Get Started</a>
-  </div>
-</header>
-
-<!-- SERVICE WORKER -->
-<script>
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/service-worker.js")
-    .catch(error => console.error("Service worker:", error));
-}
-</script>
-
-<!-- REFERRAL BANNER -->
-<section class="referral-banner" id="referralBanner">
-  <div class="referral-banner-content">
-    <div class="referral-text">
-      <div class="referral-label">🎁 REFERRAL PROGRAM</div>
-      <h2>Invite friends. Earn free PlagX credits.</h2>
-      <p>Share PlagX with your friends and earn rewards when they join.</p>
-    </div>
-
-    <div class="referral-actions">
-      <button class="referral-btn" onclick="openReferrals()">
-        Start earning →
-      </button>
-      <button class="hide-referral" onclick="hideReferralBanner()">
-        Don't show again
-      </button>
-    </div>
-  </div>
-</section>
-
-<!-- HERO -->
-<section class="hero">
-  <div class="hero-badge">
-    ✦ Your document checking workspace
-  </div>
-
-  <h1>
-    Check your documents.<br>
-    <span class="gradient-text">Understand your results.</span>
-  </h1>
-
-  <p class="subtitle">
-    Get AI detection insights and plagiarism similarity reports
-    for your essays, assignments, and research papers with PlagX.
-    Everything you need in one simple workspace.
-  </p>
-
-  <div class="hero-actions">
-    <a href="/register.html" class="primary-btn">
-      Get Started Free →
-    </a>
-    <a href="#how-it-works" class="secondary-btn">
-      See how it works
-    </a>
-  </div>
-
-  <p class="hero-note">
-    Simple document uploads · Personal dashboard · Report access
-  </p>
-
-  <!-- PRODUCT PREVIEW -->
-  <div class="hero-preview">
-    <div class="preview-window">
-      <div class="preview-top">
-        <div class="preview-dots">
-          <span></span><span></span><span></span>
-        </div>
-        <span>PlagX Report Preview</span>
-        <span>Document analysis</span>
-      </div>
-
-      <div class="preview-body">
-        <div class="preview-document">
-          <h3>Research Assignment.pdf</h3>
-          <div class="document-line"></div>
-          <div class="document-line medium"></div>
-          <div class="document-highlight"></div>
-          <div class="document-line"></div>
-          <div class="document-line short"></div>
-          <div class="document-highlight" style="width:55%"></div>
-          <div class="document-line medium"></div>
-          <div class="document-line"></div>
-        </div>
-
-        <div class="preview-score">
-          <div>
-            <div class="score-label">AI report</div>
-            <div class="score-number">AI %</div>
-            <div class="score-caption">Illustrative preview</div>
-          </div>
-          <div class="score-bar"><span></span></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- TRUST STRIP -->
-<section class="trust-strip">
-  <p>One workspace for your document checking needs</p>
-  <div class="trust-items">
-    <span>AI Detection</span>
-    <span>Similarity Reports</span>
-    <span>PDF Reports</span>
-    <span>Easy Dashboard</span>
-    <span>Discord Support</span>
-  </div>
-</section>
-
-<!-- MAIN FEATURES -->
-<section class="section features-showcase" id="features">
-  <div class="features-container">
-
-    <div class="features-text">
-      <div class="section-heading" style="text-align:left;margin:0 0 30px">
-        <div class="eyebrow">PLAGX TOOLKIT</div>
-        <h2>Everything you need to check your documents.</h2>
-        <p>Useful tools and clear reports, all accessible from your PlagX account.</p>
-      </div>
-
-      <div class="feature-item">
-        <div class="icon">🤖</div>
-        <div>
-          <h3>AI Content Report</h3>
-          <p>Review AI detection results and see the reported AI percentage and available text analysis.</p>
-        </div>
-      </div>
-
-      <div class="feature-item">
-        <div class="icon">📑</div>
-        <div>
-          <h3>Plagiarism Similarity Report</h3>
-          <p>Review similarity results and available matched-source information in your report.</p>
-        </div>
-      </div>
-
-      <div class="feature-item">
-        <div class="icon">📊</div>
-        <div>
-          <h3>Personal Dashboard</h3>
-          <p>Access your credits, submitted documents, report history and completed results.</p>
-        </div>
-      </div>
-
-      <div class="feature-item">
-        <div class="icon">💬</div>
-        <div>
-          <h3>Discord Community Support</h3>
-          <p>Connect with the PlagX community for support, announcements and updates.</p>
-        </div>
-      </div>
-
-      <div class="feature-item">
-        <div class="icon">🔐</div>
-        <div>
-          <h3>Account-Based Access</h3>
-          <p>Manage your checks and reports through your personal PlagX account.</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="features-image">
-      <img
-        src="features-dashboard.png"
-        alt="PlagX dashboard preview"
-        loading="lazy"
-        onerror="this.style.display='none'"
-      >
-    </div>
-
-  </div>
-</section>
-
-<!-- ADDITIONAL FEATURES -->
-<section class="section">
-  <div class="section-inner">
-    <div class="section-heading">
-      <div class="eyebrow">WHY PLAGX?</div>
-      <h2>Designed to make document checking simpler.</h2>
-      <p>Spend less time managing different tools and more time reviewing your work.</p>
-    </div>
-
-    <div class="feature-grid">
-      <div class="feature-card">
-        <div class="card-icon">🤖</div>
-        <h3>AI Detection</h3>
-        <p>Access AI detection results and review the analysis provided for your document.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="card-icon">📚</div>
-        <h3>Similarity Checking</h3>
-        <p>Review plagiarism similarity information through your available report.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="card-icon">📄</div>
-        <h3>Report Access</h3>
-        <p>Keep your completed reports accessible from your account dashboard.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="card-icon">⚡</div>
-        <h3>Simple Workflow</h3>
-        <p>Upload your document and follow its processing status from your dashboard.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="card-icon">📱</div>
-        <h3>Mobile Friendly</h3>
-        <p>Use PlagX on desktop, tablet or mobile devices.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="card-icon">💬</div>
-        <h3>Community Support</h3>
-        <p>Reach the PlagX support community through Discord.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- HOW IT WORKS -->
-<section class="section how-it-works" id="how-it-works">
-  <div class="section-inner">
-    <div class="section-heading">
-      <div class="eyebrow">THREE SIMPLE STEPS</div>
-      <h2>How PlagX works</h2>
-      <p>Start checking your documents in a few simple steps.</p>
-    </div>
-
-    <div class="steps">
-      <div class="step">
-        <div class="step-icon">📄</div>
-        <h3>1. Upload</h3>
-        <p>Upload your supported PDF, DOCX or TXT document.</p>
-      </div>
-
-      <div class="step">
-        <div class="step-icon">⚙️</div>
-        <h3>2. Processing</h3>
-        <p>Your document is submitted for the selected checks.</p>
-      </div>
-
-      <div class="step">
-        <div class="step-icon">📊</div>
-        <h3>3. Get Results</h3>
-        <p>Access your completed reports from your dashboard.</p>
-      </div>
-
-      <div class="step">
-        <div class="step-icon">✅</div>
-        <h3>4. Review</h3>
-        <p>Review the report information and make informed decisions.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- COMPARISON -->
-<section class="section">
-  <div class="section-inner">
-    <div class="section-heading">
-      <div class="eyebrow">A SIMPLER WORKFLOW</div>
-      <h2>Keep your document checks organized.</h2>
-      <p>Manage your document checking activity from one place.</p>
-    </div>
-
-    <div class="comparison">
-      <div class="comparison-card">
-        <h3>Without a central workspace</h3>
-        <ul>
-          <li>✕ Different tools to manage</li>
-          <li>✕ Reports scattered across locations</li>
-          <li>✕ Difficult to track previous checks</li>
-          <li>✕ Separate account management</li>
-        </ul>
-      </div>
-
-      <div class="comparison-card highlight">
-        <h3>With PlagX</h3>
-        <ul>
-          <li>✓ One account for your checks</li>
-          <li>✓ Report history in your dashboard</li>
-          <li>✓ Credit balance and order tracking</li>
-          <li>✓ Access to community support</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- PRICING -->
-<section class="section pricing" id="pricing">
-  <div class="section-inner">
-    <div class="section-heading">
-      <div class="eyebrow">SIMPLE PRICING</div>
-      <h2>Choose the package that works for you.</h2>
-      <p>Choose a document checking package or a humanizing service.</p>
-    </div>
-
-    <div class="pricing-grid">
-
-      <div class="price-box">
-        <h3>$4</h3>
-        <p>1 AI Detection + Plagiarism Check</p>
-        <div class="price-detail">Individual check</div>
-        <button class="cta" onclick="window.location.href='/login.html'">
-          Buy Now →
-        </button>
-      </div>
-
-      <div class="price-box popular">
-        <span class="popular-label">POPULAR</span>
-        <h3>$12</h3>
-        <p>3 AI Detection + Plagiarism Checks</p>
-        <div class="price-detail">3 document checks</div>
-        <button class="cta" onclick="window.location.href='/login.html'">
-          Buy Now →
-        </button>
-      </div>
-
-      <div class="price-box">
-        <h3>$20</h3>
-        <p>6 AI Detection + Plagiarism Checks</p>
-        <div class="price-detail">6 document checks</div>
-        <button class="cta" onclick="window.location.href='/login.html'">
-          Buy Now →
-        </button>
-      </div>
-
-      <div class="price-box">
-        <h3>$2.50</h3>
-        <p>Humanizing Service</p>
-        <div class="price-detail">Humanizing report</div>
-        <button class="cta" onclick="window.location.href='/login.html'">
-          Buy Now →
-        </button>
-      </div>
-
-    </div>
-
-    <p class="pricing-note">
-      Sign in or create an account to continue with your purchase.
-    </p>
-  </div>
-</section>
-
-<!-- FAQ -->
-<section class="section" id="faq">
-  <div class="section-inner">
-    <div class="section-heading">
-      <div class="eyebrow">HELP CENTER</div>
-      <h2>Frequently asked questions</h2>
-      <p>Some useful information before getting started with PlagX.</p>
-    </div>
-
-    <div class="faq-list">
-
-      <div class="faq-item">
-        <h3>1. What is PlagX?</h3>
-        <p>PlagX is a document checking platform that provides AI detection and plagiarism similarity checking services.</p>
-      </div>
-
-      <div class="faq-item">
-        <h3>2. Which file formats are supported?</h3>
-        <p>PlagX supports PDF, DOCX and TXT uploads, subject to the current upload limits.</p>
-      </div>
-
-      <div class="faq-item">
-        <h3>3. Do I need an account?</h3>
-        <p>Yes. You need an account to manage credits, submit documents and access your reports.</p>
-      </div>
-
-      <div class="faq-item">
-        <h3>4. How can I access my reports?</h3>
-        <p>After processing is completed, you can access available reports from your dashboard.</p>
-      </div>
-
-      <div class="faq-item">
-        <h3>5. How do I purchase credits?</h3>
-        <p>Log in to your PlagX account and select an available package.</p>
-      </div>
-
-      <div class="faq-item">
-        <h3>6. Is my document stored permanently?</h3>
-        <p>Please refer to the PlagX privacy policy for information about document storage, retention and deletion.</p>
-      </div>
-
-      <div class="faq-item">
-        <h3>7. What if my report is delayed?</h3>
-        <p>Check your dashboard for the latest processing status. You can also contact our support community.</p>
-      </div>
-
-      <div class="faq-item">
-        <h3>8. How can I contact support?</h3>
-        <p>Join our Discord server and create a support ticket if you need assistance.</p>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-<!-- FINAL CTA -->
-<section class="final-cta">
-  <h2>Ready to get started with PlagX?</h2>
-  <p>Create your account and manage your document checks from one place.</p>
-
-  <a href="/register.html" class="primary-btn">
-    Create Your Account →
-  </a>
-</section>
-
-<!-- FOOTER -->
-<footer class="footer">
-  <p>© <span id="currentYear"></span> PlagX. All rights reserved.</p>
-
-  <div>
-    <a href="https://discord.gg/w7YyprcUN3" target="_blank" rel="noopener noreferrer">
-      Join our Discord
-    </a>
-  </div>
-</footer>
-
-<!-- DISCORD SUPPORT POPUP -->
-<div id="discordNotice" class="popup-overlay">
-  <div class="popup-box">
-
-    <button class="close-btn" onclick="closeDiscordPopup()">×</button>
-
-    <div class="popup-header">💬 Need Help?</div>
-
-    <p>
-      Join the PlagX Discord community for support, announcements and updates.
-    </p>
-
-    <ul>
-      <li>Get help with your orders</li>
-      <li>Ask questions about your reports</li>
-      <li>Receive product updates</li>
-    </ul>
 
     <a
-      href="https://discord.gg/w7YyprcUN3"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="discord-btn"
+      href="/login.html"
+      class="btn-login"
     >
-      Join Discord
+      Login
     </a>
 
-    <div class="no-thanks" onclick="closeDiscordPopup()">
-      No Thanks
-    </div>
+
+    <a
+      href="/register.html"
+      class="btn-register"
+    >
+      Register
+    </a>
 
   </div>
-</div>
 
-<!-- EXISTING SCRIPTS -->
-<script src="landing.js"></script>
-<script src="script.js"></script>
+</header>
 
-<!-- PAGE SCRIPTS -->
+
+<!-- ================= SERVICE WORKER ================= -->
+
 <script>
-document.getElementById("currentYear").textContent =
-  new Date().getFullYear();
 
-/* REFERRAL REDIRECT */
-function openReferrals() {
-  localStorage.setItem("redirectAfterLogin", "/referrals.html");
-  window.location.href = "/login.html";
+if ("serviceWorker" in navigator) {
+
+  navigator
+    .serviceWorker
+    .register("/service-worker.js");
+
 }
 
-/* HIDE REFERRAL BANNER */
-function hideReferralBanner() {
-  const banner = document.getElementById("referralBanner");
-
-  if (banner) {
-    banner.style.display = "none";
-  }
-
-  localStorage.setItem("hideReferralBanner", "true");
-}
-
-/* REFERRAL BANNER PREFERENCE */
-document.addEventListener("DOMContentLoaded", () => {
-  if (localStorage.getItem("hideReferralBanner") === "true") {
-    const banner = document.getElementById("referralBanner");
-
-    if (banner) {
-      banner.style.display = "none";
-    }
-  }
-});
-
-/* DISCORD POPUP */
-function closeDiscordPopup() {
-  const popup = document.getElementById("discordNotice");
-
-  if (popup) {
-    popup.style.display = "none";
-  }
-
-  sessionStorage.setItem("hideDiscordPopup", "true");
-}
-
-function openDiscord() {
-  window.open(
-    "https://discord.gg/w7YyprcUN3",
-    "_blank",
-    "noopener,noreferrer"
-  );
-}
 </script>
 
+
+<!-- ================= REFERRAL BANNER ================= -->
+
+<section
+  class="referral-banner"
+  id="referralBanner"
+>
+
+  <div class="referral-banner-content">
+
+
+    <!-- LEFT -->
+
+    <div class="referral-text">
+
+      <div class="referral-label">
+
+        🎁 REFERRAL PROGRAM
+
+      </div>
+
+
+      <h2>
+
+        Invite friends. Earn free PlagX credits.
+
+      </h2>
+
+
+      <p>
+
+        Share PlagX with your friends and earn rewards
+        when they join.
+
+      </p>
+
+    </div>
+
+
+    <!-- RIGHT -->
+
+    <div class="referral-actions">
+
+
+      <button
+        class="referral-btn"
+        onclick="openReferrals()"
+      >
+
+        Start earning →
+
+      </button>
+
+
+      <button
+        class="hide-referral"
+        onclick="hideReferralBanner()"
+      >
+
+        Don't show again
+
+      </button>
+
+
+    </div>
+
+
+  </div>
+
+</section>
+
+
+<!-- ================= HERO ================= -->
+
+<section class="hero">
+
+
+  <span class="badge">
+
+    100% Accurate Turnitin-Style Checker
+
+  </span>
+
+
+  <h1>
+
+    AI Detector
+
+    <br>
+
+    & Plagiarism Checker
+
+  </h1>
+
+
+  <p class="subtitle">
+
+    Instantly scan essays, assignments, and research papers
+    for AI-generated content and plagiarism.
+
+  </p>
+
+
+  <button
+    class="cta"
+    onclick="window.location.href='/login.html'"
+  >
+
+    Get Started →
+
+  </button>
+
+
+</section>
+
+
+<!-- ================= UPLOAD PREVIEW SECTION ================= -->
+
+<section class="features-showcase">
+
+
+  <div class="features-container">
+
+
+    <!-- LEFT TEXT -->
+
+    <div class="features-text">
+
+
+      <h2>
+        Features
+      </h2>
+
+
+      <div class="feature-item">
+
+        <div class="icon">
+          🤖
+        </div>
+
+
+        <div>
+
+          <h3>
+            AI Content Report
+          </h3>
+
+
+          <p>
+
+            Get a clear AI percentage with a detailed breakdown showing
+            which parts appear AI-written and which are human-written.
+
+          </p>
+
+        </div>
+
+      </div>
+
+
+      <div class="feature-item">
+
+        <div class="icon">
+          📑
+        </div>
+
+
+        <div>
+
+          <h3>
+            Plagiarism Similarity Report
+          </h3>
+
+
+          <p>
+
+            View similarity scores with highlighted matched sources
+            to ensure originality before submission.
+
+          </p>
+
+        </div>
+
+      </div>
+
+
+      <div class="feature-item">
+
+        <div class="icon">
+          🖥️
+        </div>
+
+
+        <div>
+
+          <h3>
+            Easy-to-Use Dashboard
+          </h3>
+
+
+          <p>
+
+            Simple dashboard designed for both desktop and mobile users,
+            making document checks fast and stress-free.
+
+          </p>
+
+        </div>
+
+      </div>
+
+
+      <div class="feature-item">
+
+        <div class="icon">
+          💬
+        </div>
+
+
+        <div>
+
+          <h3>
+            Discord Server Support
+          </h3>
+
+
+          <p>
+
+            Get instant help, updates, and announcements through our
+            active PlagX Discord community.
+
+          </p>
+
+        </div>
+
+      </div>
+
+
+      <div class="feature-item">
+
+        <div class="icon">
+          ⏱️
+        </div>
+
+
+        <div>
+
+          <h3>
+            99.9% Uptime
+          </h3>
+
+
+          <p>
+
+            Access PlagX anytime with reliable performance and
+            uninterrupted availability.
+
+          </p>
+
+        </div>
+
+      </div>
+
+
+    </div>
+
+
+    <!-- RIGHT IMAGE -->
+
+    <div class="features-image">
+
+      <img
+        src="features-dashboard.png"
+        alt="PlagX Dashboard Preview"
+      >
+
+    </div>
+
+
+  </div>
+
+</section>
+
+
+<!-- ================= HOW IT WORKS ================= -->
+
+<section class="how-it-works">
+
+
+  <h2>
+    How It Works
+  </h2>
+
+
+  <div class="steps">
+
+
+    <div class="step">
+
+      <div class="step-icon">
+        📄
+      </div>
+
+      <h3>
+        Upload
+      </h3>
+
+      <p>
+        Upload PDF, DOCX, or TXT files.
+      </p>
+
+    </div>
+
+
+    <div class="step">
+
+      <div class="step-icon">
+        ⚙️
+      </div>
+
+      <h3>
+        Analyze
+      </h3>
+
+      <p>
+        AI & plagiarism checks run instantly.
+      </p>
+
+    </div>
+
+
+    <div class="step">
+
+      <div class="step-icon">
+        📊
+      </div>
+
+      <h3>
+        Results
+      </h3>
+
+      <p>
+        View detailed similarity & AI reports.
+      </p>
+
+    </div>
+
+
+    <div class="step">
+
+      <div class="step-icon">
+        ✅
+      </div>
+
+      <h3>
+        Improve
+      </h3>
+
+      <p>
+        Fix issues before submission.
+      </p>
+
+    </div>
+
+
+  </div>
+
+</section>
+
+
+<!-- ================= FEATURES ================= -->
+
+<section
+  id="features"
+  class="features"
+>
+
+
+  <h2>
+    Why PlagX?
+  </h2>
+
+
+  <div class="feature-grid">
+
+
+    <div class="feature-card">
+
+      <h3>
+        AI Detection
+      </h3>
+
+      <p>
+        Detect ChatGPT & AI-generated text.
+      </p>
+
+    </div>
+
+
+    <div class="feature-card">
+
+      <h3>
+        Plagiarism Scan
+      </h3>
+
+      <p>
+        Turnitin-style similarity analysis.
+      </p>
+
+    </div>
+
+
+    <div class="feature-card">
+
+      <h3>
+        Fast Reports
+      </h3>
+
+      <p>
+        Results in under a minute.
+      </p>
+
+    </div>
+
+
+    <div class="feature-card">
+
+      <h3>
+        Secure
+      </h3>
+
+      <p>
+        Your documents stay private.
+      </p>
+
+    </div>
+
+
+  </div>
+
+</section>
+
+
+<!-- ================= PRICING ================= -->
+
+<section
+  id="pricing"
+  class="pricing"
+>
+
+
+  <h2>
+    Simple Pricing
+  </h2>
+
+
+  <div class="pricing-grid">
+
+
+    <div class="price-box">
+
+      <h3>
+        $4 / Scan
+      </h3>
+
+      <p>
+        AI Detection + Plagiarism Report
+      </p>
+
+      <button
+        class="cta"
+        onclick="window.location.href='/login.html'"
+      >
+
+        Buy Now
+
+      </button>
+
+    </div>
+
+
+    <div class="price-box">
+
+      <h3>
+        $12 / 3 Scans
+      </h3>
+
+      <p>
+        AI Detection + Plagiarism Report
+      </p>
+
+      <button
+        class="cta"
+        onclick="window.location.href='/login.html'"
+      >
+
+        Buy Now
+
+      </button>
+
+    </div>
+
+
+    <div class="price-box">
+
+      <h3>
+        $20 / 6 Scans
+      </h3>
+
+      <p>
+        AI Detection + Plagiarism Report
+      </p>
+
+      <button
+        class="cta"
+        onclick="window.location.href='/login.html'"
+      >
+
+        Buy Now
+
+      </button>
+
+    </div>
+
+
+    <div class="price-box">
+
+      <h3>
+        $2.5
+      </h3>
+
+      <p>
+        Humanizing Report
+      </p>
+
+      <button
+        class="cta"
+        onclick="window.location.href='/login.html'"
+      >
+
+        Buy Now
+
+      </button>
+
+    </div>
+
+
+  </div>
+
+</section>
+
+
+<!-- ================= FAQ ================= -->
+
+<section
+  id="faq"
+  class="faq"
+>
+
+
+  <h2>
+    FAQs
+  </h2>
+
+
+  <div class="faq-item">
+
+    <h3>
+      Is my document safe?
+    </h3>
+
+    <p>
+      Yes. Files are not stored permanently.
+    </p>
+
+  </div>
+
+
+  <div class="faq-item">
+
+    <h3>
+      Supported formats?
+    </h3>
+
+    <p>
+      PDF, DOCX, and TXT.
+    </p>
+
+  </div>
+
+
+  <div class="faq-item">
+
+    <h3>
+      Account required?
+    </h3>
+
+    <p>
+      Yes, to manage reports.
+    </p>
+
+  </div>
+
+
+</section>
+
+
+<!-- ================= FOOTER ================= -->
+
+<footer class="footer">
+
+  <p>
+    © 2025 PlagX. All rights reserved.
+  </p>
+
+
+  <a
+    href="https://discord.gg/w7YyprcUN3"
+    target="_blank"
+  >
+
+    Join our Discord
+
+  </a>
+
+</footer>
+
+
+<!-- ================= POPUP ================= -->
+
+<div
+  id="discordNotice"
+  class="popup-overlay"
+>
+
+
+  <div class="popup-box">
+
+
+    <button
+      class="close-btn"
+      onclick="closeDiscordPopup()"
+    >
+
+      ×
+
+    </button>
+
+
+    <div class="popup-header">
+
+      ⚠️ Website Notice
+
+    </div>
+
+
+    <p>
+
+      The website is temporarily down for scanning.
+
+    </p>
+
+
+    <ul>
+
+      <li>
+        Join our Discord for updates
+      </li>
+
+      <li>
+        24/7 support available
+      </li>
+
+    </ul>
+
+
+    <a
+      onclick="openDiscord()"
+      class="discord-btn"
+    >
+
+      Join Discord
+
+    </a>
+
+
+    <div
+      class="no-thanks"
+      onclick="closeDiscordPopup()"
+    >
+
+      No Thanks
+
+    </div>
+
+
+  </div>
+
+</div>
+
+
+<!-- ================= EXISTING SCRIPTS ================= -->
+
+<script src="landing.js"></script>
+
+<script src="script.js"></script>
+
+
+<!-- ================= REFERRAL SCRIPT ================= -->
+
+<script>
+
+
+/* ======================================================
+   OPEN REFERRALS
+====================================================== */
+
+function openReferrals() {
+
+
+  /*
+    Save where the user should go
+    after successful login.
+  */
+
+  localStorage.setItem(
+    "redirectAfterLogin",
+    "/referrals.html"
+  );
+
+
+  /*
+    Open login page.
+
+    login.html will redirect the user
+    to referrals.html after login.
+  */
+
+  window.location.href =
+    "/login.html";
+
+}
+
+
+/* ======================================================
+   HIDE REFERRAL BANNER
+====================================================== */
+
+function hideReferralBanner() {
+
+
+  const banner =
+    document.getElementById(
+      "referralBanner"
+    );
+
+
+  if (banner) {
+
+    banner.style.display =
+      "none";
+
+  }
+
+
+  localStorage.setItem(
+    "hideReferralBanner",
+    "true"
+  );
+
+}
+
+
+/* ======================================================
+   CHECK IF USER PREVIOUSLY HID THE BANNER
+====================================================== */
+
+document.addEventListener(
+  "DOMContentLoaded",
+  () => {
+
+
+    if (
+
+      localStorage.getItem(
+        "hideReferralBanner"
+      ) === "true"
+
+    ) {
+
+
+      const banner =
+        document.getElementById(
+          "referralBanner"
+        );
+
+
+      if (banner) {
+
+        banner.style.display =
+          "none";
+
+      }
+
+    }
+
+
+  }
+);
+
+
+</script>
+
+
 </body>
+
 </html>
