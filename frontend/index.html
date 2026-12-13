@@ -263,47 +263,170 @@ if ("serviceWorker" in navigator) {
 
 <!-- ================= HERO ================= -->
 
-<section class="hero">
 
+<!-- PLAGX REPORT PREVIEW -->
+<div class="plagx-preview">
 
-  <span class="badge">
+  <!-- Browser Header -->
+  <div class="browser-topbar">
+    <div class="browser-controls">
+      <i></i><i></i><i></i>
+    </div>
 
-    100% Accurate Turnitin-Style Checker
+    <div class="browser-address">
+      <span>⌑</span>
+      plagxdetector.com/report
+    </div>
 
-  </span>
+    <span class="browser-refresh">↻</span>
+  </div>
 
+  <!-- Status -->
+  <div class="report-status">
+    <span>✓</span>
+    REPORTS READY
+  </div>
 
-  <h1>
+  <!-- Two Report Panels -->
+  <div class="report-panels">
 
-    AI Detector
+    <!-- Similarity Report -->
+    <article class="report-panel similarity-panel">
+      <div class="report-panel-heading">
+        <div>
+          <h3>SIMILARITY</h3>
+          <p>PLAGIARISM</p>
+        </div>
 
-    <br>
+        <div class="score-ring similarity-ring">
+          <span>27%</span>
+        </div>
+      </div>
 
-    & Plagiarism Checker
+      <div class="document-viewer">
+        <div class="mock-document">
+          <div class="mock-doc-title">
+            Sustainable Computing: Datacentres and Cloud Transformation
+          </div>
 
-  </h1>
+          <div class="mock-doc-meta">Academic assignment · PDF document</div>
+          <div class="mock-doc-rule"></div>
 
+          <div class="mock-doc-heading">Introduction</div>
+          <div class="mock-doc-line w-96"></div>
+          <div class="mock-doc-line w-90"></div>
+          <div class="mock-doc-line w-98"></div>
+          <div class="mock-doc-line w-75"></div>
+          <div class="mock-doc-line w-92"></div>
 
-  <p class="subtitle">
+          <div class="mock-doc-gap"></div>
 
-    Instantly scan essays, assignments, and research papers
-    for AI-generated content and plagiarism.
+          <div class="mock-doc-heading">Sustainable data centres</div>
+          <div class="mock-doc-line w-98"></div>
+          <div class="mock-doc-line w-88"></div>
+          <div class="mock-doc-line w-94"></div>
+          <div class="mock-doc-line w-70"></div>
+          <div class="mock-doc-highlight blue-highlight"></div>
+          <div class="mock-doc-line w-90"></div>
+          <div class="mock-doc-line w-82"></div>
+        </div>
 
+        <div class="mock-report-page">
+          <div class="mock-report-title">Similarity overview</div>
+          <div class="mock-report-score">
+            27%
+            <small>Overall similarity</small>
+          </div>
+
+          <div class="mock-report-row">
+            <i></i><span>Internet sources</span><b>18%</b>
+          </div>
+          <div class="mock-report-row">
+            <i></i><span>Publications</span><b>6%</b>
+          </div>
+          <div class="mock-report-row">
+            <i></i><span>Student papers</span><b>3%</b>
+          </div>
+
+          <div class="mock-doc-highlight blue-highlight"></div>
+        </div>
+
+        <div class="viewer-scrollbar"><span></span></div>
+      </div>
+    </article>
+
+    <!-- AI Detection Report -->
+    <article class="report-panel ai-panel">
+      <div class="report-panel-heading">
+        <div>
+          <h3>AI DETECTION</h3>
+          <p>AI CHECK</p>
+        </div>
+
+        <div class="score-ring ai-ring">
+          <span>33%</span>
+        </div>
+      </div>
+
+      <div class="document-viewer">
+        <div class="mock-document">
+          <div class="mock-doc-title">
+            Sustainable Computing: Datacentres and Cloud Transformation
+          </div>
+
+          <div class="mock-doc-meta">AI writing analysis · PDF document</div>
+          <div class="mock-doc-rule"></div>
+
+          <div class="mock-doc-heading">Introduction</div>
+          <div class="mock-doc-line w-96"></div>
+          <div class="mock-doc-line w-90"></div>
+          <div class="mock-doc-line w-98"></div>
+          <div class="mock-doc-line w-75"></div>
+          <div class="mock-doc-line w-92"></div>
+
+          <div class="mock-doc-gap"></div>
+
+          <div class="mock-doc-heading">Cloud transformation</div>
+          <div class="mock-doc-line w-98"></div>
+          <div class="mock-doc-line w-88"></div>
+          <div class="mock-doc-line w-94"></div>
+          <div class="mock-doc-highlight purple-highlight"></div>
+          <div class="mock-doc-line w-90"></div>
+          <div class="mock-doc-line w-82"></div>
+        </div>
+
+        <div class="mock-report-page">
+          <div class="mock-report-title">AI writing overview</div>
+          <div class="mock-report-score purple-score">
+            33%
+            <small>Likely AI-generated</small>
+          </div>
+
+          <div class="mock-report-row">
+            <i class="purple-dot"></i>
+            <span>AI-generated text</span>
+            <b>33%</b>
+          </div>
+
+          <div class="mock-report-row">
+            <i class="human-dot"></i>
+            <span>Human-written text</span>
+            <b>67%</b>
+          </div>
+
+          <div class="mock-doc-highlight purple-highlight"></div>
+        </div>
+
+        <div class="viewer-scrollbar"><span></span></div>
+      </div>
+    </article>
+
+  </div>
+
+  <p class="preview-disclaimer">
+    Illustrative preview — scores and report content are sample data.
   </p>
-
-
-  <button
-    class="cta"
-    onclick="window.location.href='/login.html'"
-  >
-
-    Get Started →
-
-  </button>
-
-
-</section>
-
+</div>
 
 <!-- ================= UPLOAD PREVIEW SECTION ================= -->
 
