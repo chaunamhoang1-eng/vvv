@@ -119,7 +119,34 @@ if ("serviceWorker" in navigator) {
         <span class="preview-refresh">↻</span>
       </div>
 
-      <div class="report-ready"><span>✓</span> REPORTS READY</div>
+      <div class="preview-processing" aria-label="Animated report processing preview">
+        <div class="processing-heading">
+          <span class="processing-live-dot"></span>
+          <span class="processing-heading-text">DOCUMENT ANALYSIS</span>
+          <span class="processing-cycle-label">LIVE PREVIEW</span>
+        </div>
+        <div class="processing-steps">
+          <div class="processing-step processing-step-one">
+            <span class="processing-step-number">01</span>
+            <span class="processing-step-label">SUBMITTING TO TURNITIN</span>
+            <span class="processing-step-state"><i></i><b>✓</b></span>
+          </div>
+          <div class="processing-step processing-step-two">
+            <span class="processing-step-number">02</span>
+            <span class="processing-step-label">DOWNLOADING SIMILARITY REPORT</span>
+            <span class="processing-step-state"><i></i><b>✓</b></span>
+          </div>
+          <div class="processing-step processing-step-three">
+            <span class="processing-step-number">03</span>
+            <span class="processing-step-label">GENERATING AI REPORT</span>
+            <span class="processing-step-state"><i></i><b>✓</b></span>
+          </div>
+        </div>
+        <div class="processing-footer">
+          <span class="processing-footer-message">Analysing your document</span>
+          <span class="processing-progress-track"><i></i></span>
+        </div>
+      </div>
 
       <div class="report-columns">
         <article class="report-card similarity-card">
@@ -582,6 +609,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   revealTargets.forEach((element) => observer.observe(element));
   writingTargets.forEach((element) => observer.observe(element));
+});
+</script>
+
+<!-- ANIMATED REPORT STATUS DEMO -->
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const preview = document.querySelector(".preview-processing");
+  if (!preview || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const message = preview.querySelector(".processing-footer-message");
+  const messages = [
+    "Submitting document securely",
+    "Checking similarity sources",
+    "Generating AI detection report",
+    "Preparing your reports"
+  ];
+  let index = 0;
+
+  window.setInterval(() => {
+    index = (index + 1) % messages.length;
+    message.textContent = messages[index];
+  }, 2100);
 });
 </script>
 
