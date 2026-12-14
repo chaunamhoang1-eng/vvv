@@ -2298,7 +2298,7 @@ window.closeAccount =
 ====================================================== */
 
 window.redirectToPurchase = function () {
-  window.location.href = "https://scanai.sell.app/";
+  window.location.href = "https://unlocks.sell.app/";
 };
 
 
