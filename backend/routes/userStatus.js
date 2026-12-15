@@ -18,6 +18,8 @@ router.get("/status", async (req, res) => {
 
     const { uid, email } = req.firebaseUser;
 
+    // ================= FIND USER =================
+
     let user = await User.findOne({
       firebaseUid: uid
     });
@@ -30,6 +32,7 @@ router.get("/status", async (req, res) => {
       if (user) {
         user.firebaseUid = uid;
         await user.save();
+
         console.log("Auto-migrated old user:", email);
       }
     }
@@ -39,18 +42,22 @@ router.get("/status", async (req, res) => {
         hasPurchased: false,
         credits: 0,
         expiresAt: null,
+
         turnitin: {
           purchased: 0,
           remaining: 0,
           used: 0,
+          usedPercentage: null,
           percentage: null
         },
+
         humanizer: {
           credits: 0,
           purchasedCredits: 0,
           purchasedWords: 0,
           usedWords: 0,
           remainingWords: 0,
+          remainingPercentage: null,
           percentage: null
         }
       });
@@ -58,40 +65,8 @@ router.get("/status", async (req, res) => {
 
     const normalizedEmail = user.email.toLowerCase();
 
-    // Get completed purchases, separated by service.
-    const purchases = await ProcessedPayment.aggregate([
-      {
-        $match: {
-          email: normalizedEmail,
-          creditStatus: "completed"
-        }
-      },
-      {
-        $group: {
-          _id: "$creditType",
-          totalCredits: {
-            $sum: "$credits"
-          }
-        }
-      }
-    ]);
+    // ================= CURRENT BALANCES =================
 
-    const purchased = {
-      plagiarism: 0,
-      humanizer: 0
-    };
-
-    for (const item of purchases) {
-      if (item._id === "plagiarism") {
-        purchased.plagiarism = Number(item.totalCredits) || 0;
-      }
-
-      if (item._id === "humanizer") {
-        purchased.humanizer = Number(item.totalCredits) || 0;
-      }
-    }
-
-    // Current balances.
     const turnitinCredits = Math.max(
       0,
       Number(user.credits) || 0
@@ -102,33 +77,86 @@ router.get("/status", async (req, res) => {
       Number(user.humanizerCredits) || 0
     );
 
-    // Turnitin usage.
-    const turnitinPurchased = purchased.plagiarism;
+    // ================= TURNITIN: LATEST PURCHASE =================
 
-    const turnitinUsed = Math.max(
-      0,
-      turnitinPurchased - turnitinCredits
-    );
+    const latestTurnitinPurchase =
+      await ProcessedPayment.findOne({
+        email: normalizedEmail,
+        creditType: "plagiarism",
+        creditStatus: "completed"
+      })
+      .sort({
+        createdAt: -1,
+        _id: -1
+      })
+      .lean();
 
-    const turnitinPercentage =
-      turnitinPurchased > 0
-        ? Math.min(
-            100,
-            Math.round(
-              (turnitinCredits / turnitinPurchased) * 100
+    let turnitinPurchased = 0;
+    let turnitinUsed = 0;
+    let turnitinPercentage = null;
+
+    if (
+      latestTurnitinPurchase &&
+      latestTurnitinPurchase.balanceBeforePurchase !== null &&
+      latestTurnitinPurchase.balanceBeforePurchase !== undefined
+    ) {
+      turnitinPurchased = Number(
+        latestTurnitinPurchase.credits
+      ) || 0;
+
+      const balanceBeforePurchase = Number(
+        latestTurnitinPurchase.balanceBeforePurchase
+      ) || 0;
+
+      // Usage since the latest purchase.
+      const calculatedUsed =
+        balanceBeforePurchase +
+        turnitinPurchased -
+        turnitinCredits;
+
+      turnitinUsed = Math.min(
+        turnitinPurchased,
+        Math.max(0, calculatedUsed)
+      );
+
+      turnitinPercentage =
+        turnitinPurchased > 0
+          ? Math.round(
+              (turnitinUsed / turnitinPurchased) * 100
             )
-          )
-        : null;
+          : null;
+    }
 
-    // Humanizer purchased word allowance.
-    const humanizerPurchasedCredits = purchased.humanizer;
+    // ================= HUMANIZER PURCHASES =================
+
+    const humanizerPurchaseResult =
+      await ProcessedPayment.aggregate([
+        {
+          $match: {
+            email: normalizedEmail,
+            creditType: "humanizer",
+            creditStatus: "completed"
+          }
+        },
+        {
+          $group: {
+            _id: null,
+            totalCredits: {
+              $sum: "$credits"
+            }
+          }
+        }
+      ]);
+
+    const humanizerPurchasedCredits = Number(
+      humanizerPurchaseResult[0]?.totalCredits || 0
+    );
 
     const humanizerPurchasedWords =
       humanizerPurchasedCredits * WORDS_PER_CREDIT;
 
-    // Jobs are saved only after Halus accepts the request.
-    // wordCount represents the submitted words charged by
-    // the existing Humanizer submission flow.
+    // ================= HUMANIZER WORD USAGE =================
+
     const usageResult = await HumanizeJob.aggregate([
       {
         $match: {
@@ -138,8 +166,20 @@ router.get("/status", async (req, res) => {
       {
         $group: {
           _id: null,
+
           totalWords: {
-            $sum: "$wordCount"
+            $sum: {
+              $cond: [
+                {
+                  $gt: [
+                    { $ifNull: ["$wordsCharged", 0] },
+                    0
+                  ]
+                },
+                "$wordsCharged",
+                { $ifNull: ["$wordCount", 0] }
+              ]
+            }
           }
         }
       }
@@ -155,16 +195,15 @@ router.get("/status", async (req, res) => {
       humanizerPurchasedWords - humanizerUsedWords
     );
 
-    const humanizerPercentage =
+    const humanizerRemainingPercentage =
       humanizerPurchasedWords > 0
-        ? Math.min(
-            100,
-            Math.round(
-              (humanizerRemainingWords /
-                humanizerPurchasedWords) * 100
-            )
+        ? Math.round(
+            (humanizerRemainingWords /
+              humanizerPurchasedWords) * 100
           )
         : null;
+
+    // ================= RESPONSE =================
 
     return res.json({
       hasPurchased: Boolean(user.hasPurchased),
@@ -175,6 +214,11 @@ router.get("/status", async (req, res) => {
         purchased: turnitinPurchased,
         remaining: turnitinCredits,
         used: turnitinUsed,
+
+        // Percentage of latest purchase credits consumed.
+        usedPercentage: turnitinPercentage,
+
+        // Compatibility with existing dashboard code.
         percentage: turnitinPercentage
       },
 
@@ -184,7 +228,12 @@ router.get("/status", async (req, res) => {
         purchasedWords: humanizerPurchasedWords,
         usedWords: humanizerUsedWords,
         remainingWords: humanizerRemainingWords,
-        percentage: humanizerPercentage
+
+        // Percentage of total purchased words remaining.
+        remainingPercentage: humanizerRemainingPercentage,
+
+        // Compatibility with existing dashboard code.
+        percentage: humanizerRemainingPercentage
       }
     });
 
