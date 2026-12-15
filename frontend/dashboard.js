@@ -1,700 +1,395 @@
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
 import {
   getAuth,
   onAuthStateChanged,
   signOut
 } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
 
+// Initialize the same Firebase project used by login.html and dashboard1.js.
+const firebaseConfig = {
+  apiKey: "AIzaSyAbvVgUW6H3sJBY3Sng7JSCzyBFN1PxrnQ",
+  authDomain: "login-98c26.firebaseapp.com",
+  projectId: "login-98c26",
+  storageBucket: "login-98c26.firebasestorage.app",
+  messagingSenderId: "199892612420",
+  appId: "1:199892612420:web:db0aeb5bd145f335955311"
+};
+
+const firebaseApp = getApps().length
+  ? getApps()[0]
+  : initializeApp(firebaseConfig);
 
 /* ======================================================
    INIT
 ====================================================== */
 
-const auth = getAuth();
+const auth = getAuth(firebaseApp);
 
 let firebaseToken = null;
-
 let autoRefreshInterval = null;
-
 let reportExpiryInterval = null;
-let userCredits = 0;
-let reportReadyTrackerInitialized = false;
-
-const knownReportStatuses = new Map();
-/* ======================================================
-   PAGINATION
-====================================================== */
 
 let currentReportPage = 1;
-
 const REPORTS_PER_PAGE = 5;
-
 let totalReportPages = 1;
-
 let totalReportCount = 0;
-
-
-/* ======================================================
-   GLOBAL REPORT DATA
-====================================================== */
-
-let currentReports = [];
-
-
-/* ======================================================
-   DOM
-====================================================== */
-
-const reportTable =
-  document.getElementById("reportTable");
-
 
 /* ======================================================
    TOAST
 ====================================================== */
 
 function showToast(msg) {
-
-  const toast =
-    document.createElement("div");
-
-  toast.className =
-    "toast-message";
-
-  toast.textContent =
-    msg;
-
+  const toast = document.createElement("div");
+  toast.className = "toast-message";
+  toast.textContent = msg;
   document.body.appendChild(toast);
 
-
   setTimeout(() => {
-
     toast.style.opacity = "1";
-
   }, 100);
 
-
   setTimeout(() => {
-
     toast.style.opacity = "0";
-
-    setTimeout(() => {
-
-      toast.remove();
-
-    }, 300);
-
+    setTimeout(() => toast.remove(), 500);
   }, 3000);
-
 }
 
 /* ======================================================
-   REPORT READY SOUND
+   TOAST STYLE
 ====================================================== */
 
-function playReportReadySound() {
+const toastStyle = document.createElement("style");
+
+toastStyle.innerHTML = `
+.toast-message {
+  position: fixed;
+  bottom: 25px;
+  right: 25px;
+  background: #4b8df8;
+  color: white;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-size: 15px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  opacity: 0;
+  transition: opacity .4s ease;
+  z-index: 99999;
+}
+
+.completed-btn {
+  background: #f5b942;
+  color: #1f2937;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: default;
+  opacity: 1;
+}
+
+.report-expiry-countdown {
+  margin-bottom: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #f5b942;
+  white-space: nowrap;
+}
+
+.report-expiry-countdown strong {
+  font-weight: 700;
+}
+
+@media (max-width: 700px) {
+  .report-expiry-countdown {
+    white-space: normal;
+  }
+}
+`;
+
+document.head.appendChild(toastStyle);
+
+/* ======================================================
+   HELPERS
+====================================================== */
+
+function formatExpiry(dateStr) {
+  return new Date(dateStr).toLocaleDateString(
+    "en-IN",
+    {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    }
+  );
+}
+
+function getDaysLeft(expiryDate) {
+  const diff =
+    new Date(expiryDate).getTime() - Date.now();
+
+  return Math.ceil(
+    diff / (1000 * 60 * 60 * 24)
+  );
+}
+
+/* ======================================================
+   HTML SECURITY
+====================================================== */
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+/* ======================================================
+   AUTH
+====================================================== */
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    window.location.href = "/login.html";
+    return;
+  }
 
   try {
+    firebaseToken = await user.getIdToken(true);
+    await checkPurchaseAndInit();
+  } catch (err) {
+    console.error(
+      "Dashboard initialization failed:",
+      err
+    );
+  }
+});
 
-    const AudioContext =
-      window.AudioContext ||
-      window.webkitAudioContext;
+/* ======================================================
+   AUTO REFRESH
+====================================================== */
 
-    if (!AudioContext) {
+async function startAutoRefresh() {
+  if (autoRefreshInterval) {
+    clearInterval(autoRefreshInterval);
+  }
+
+  autoRefreshInterval = setInterval(async () => {
+    try {
+      const res = await fetch("/api/reports", {
+        headers: {
+          Authorization: `Bearer ${firebaseToken}`
+        }
+      });
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      const reports = Array.isArray(data)
+        ? data
+        : (data.reports || []);
+
+      const hasProcessing = reports.some(
+        r =>
+          (!r.aiReport?.storedName) ||
+          (!r.plagReport?.storedName)
+      );
+
+      if (!hasProcessing) {
+        clearInterval(autoRefreshInterval);
+        autoRefreshInterval = null;
+
+        loadUserReports();
+        showToast("✅ Your report is ready!");
+      }
+    } catch (err) {
+      console.error("Auto refresh failed:", err);
+    }
+  }, 3000);
+}
+
+/* ======================================================
+   STATUS
+====================================================== */
+
+async function checkPurchaseAndInit() {
+  try {
+    const res = await fetch("/api/user/status", {
+      headers: {
+        Authorization: `Bearer ${firebaseToken}`
+      }
+    });
+
+    if (!res.ok) {
+      throw new Error("Status request failed");
+    }
+
+    const data = await res.json();
+
+    const credits = data.credits ?? 0;
+    const expiresAt = data.expiresAt || null;
+
+    const isExpired =
+      expiresAt &&
+      new Date(expiresAt).getTime() < Date.now();
+
+    const creditItem =
+      document.getElementById("creditItem");
+
+    const creditItemMobile =
+      document.getElementById("creditItemMobile");
+
+    if (creditItem) {
+      creditItem.textContent = `Credits: ${credits}`;
+    }
+
+    if (creditItemMobile) {
+      creditItemMobile.textContent = `Credits: ${credits}`;
+    }
+
+    if (expiresAt) {
+      const expiryDate =
+        document.getElementById("expiryDate");
+
+      if (expiryDate) {
+        expiryDate.textContent = formatExpiry(expiresAt);
+      }
+    }
+
+    if (credits <= 0 || isExpired) {
+      lockUploadOnly(isExpired);
+    } else {
+      unlockUpload();
+    }
+
+    loadUserReports();
+
+  } catch (err) {
+    console.error("Status check failed:", err);
+  }
+}
+
+/* ======================================================
+   UPLOAD LOCK
+====================================================== */
+
+function lockUploadOnly(isExpired) {
+  const section =
+    document.querySelector(".upload-section");
+
+  if (!section) return;
+
+  section.innerHTML = `
+    <h2>Upload Locked 🔒</h2>
+    <p>
+      ${
+        isExpired
+          ? "Your plan has expired."
+          : "You need credits to upload documents."
+      }
+    </p>
+    <button
+      class="upload-btn"
+      onclick="redirectToPurchase()">
+      Purchase Plan →
+    </button>
+  `;
+}
+
+/* ======================================================
+   UNLOCK UPLOAD
+====================================================== */
+
+function unlockUpload() {
+  const section =
+    document.querySelector(".upload-section");
+
+  if (!section) return;
+
+  section.innerHTML = `
+    <h2>Upload Document</h2>
+    <p>Supported: PDF, DOCX, TXT</p>
+
+    <form id="uploadForm">
+      <input
+        type="file"
+        id="fileInput"
+        accept=".pdf,.doc,.docx,.txt"
+        required
+      />
+
+      <button class="upload-btn" type="submit">
+        Upload →
+      </button>
+    </form>
+  `;
+
+  const fileInput =
+    document.getElementById("fileInput");
+
+  if (fileInput) {
+    fileInput.addEventListener("change", function () {
+      if (this.files.length > 1) {
+        alert("Please upload only one file at a time.");
+        this.value = "";
+      }
+    });
+  }
+
+  attachUploadHandler();
+}
+
+/* ======================================================
+   UPLOAD HANDLER
+====================================================== */
+
+function attachUploadHandler() {
+  const form = document.getElementById("uploadForm");
+
+  if (!form) return;
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const fileInput =
+      document.getElementById("fileInput");
+
+    const file = fileInput?.files?.[0];
+
+    if (!file) {
+      alert("Select a file");
       return;
     }
 
-    const audioContext =
-      new AudioContext();
-
-
-    if (
-      audioContext.state ===
-      "suspended"
-    ) {
-      audioContext.resume();
-    }
-
-
-    /* =========================
-       FIRST BEEP
-    ========================= */
-
-    const oscillator1 =
-      audioContext.createOscillator();
-
-    const gain1 =
-      audioContext.createGain();
-
-
-    oscillator1.type =
-      "sine";
-
-    oscillator1.frequency.setValueAtTime(
-      880,
-      audioContext.currentTime
-    );
-
-
-    gain1.gain.setValueAtTime(
-      0.0001,
-      audioContext.currentTime
-    );
-
-    gain1.gain.exponentialRampToValueAtTime(
-      0.20,
-      audioContext.currentTime + 0.02
-    );
-
-    gain1.gain.exponentialRampToValueAtTime(
-      0.0001,
-      audioContext.currentTime + 0.20
-    );
-
-
-    oscillator1.connect(
-      gain1
-    );
-
-    gain1.connect(
-      audioContext.destination
-    );
-
-
-    oscillator1.start(
-      audioContext.currentTime
-    );
-
-    oscillator1.stop(
-      audioContext.currentTime + 0.20
-    );
-
-
-    /* =========================
-       SECOND BEEP
-    ========================= */
-
-    const oscillator2 =
-      audioContext.createOscillator();
-
-    const gain2 =
-      audioContext.createGain();
-
-
-    oscillator2.type =
-      "sine";
-
-    oscillator2.frequency.setValueAtTime(
-      1174,
-      audioContext.currentTime + 0.22
-    );
-
-
-    gain2.gain.setValueAtTime(
-      0.0001,
-      audioContext.currentTime + 0.22
-    );
-
-    gain2.gain.exponentialRampToValueAtTime(
-      0.20,
-      audioContext.currentTime + 0.24
-    );
-
-    gain2.gain.exponentialRampToValueAtTime(
-      0.0001,
-      audioContext.currentTime + 0.45
-    );
-
-
-    oscillator2.connect(
-      gain2
-    );
-
-    gain2.connect(
-      audioContext.destination
-    );
-
-
-    oscillator2.start(
-      audioContext.currentTime + 0.22
-    );
-
-    oscillator2.stop(
-      audioContext.currentTime + 0.45
-    );
-
-
-    /* =========================
-       CLOSE AUDIO CONTEXT
-    ========================= */
-
-    setTimeout(
-      () => {
-        audioContext.close();
-      },
-      700
-    );
-
-
-  } catch (error) {
-
-    console.warn(
-      "⚠️ Notification sound unavailable:",
-      error
-    );
-
-  }
-
-}
-/* ======================================================
-   CHECK FOR NEWLY COMPLETED REPORTS
-====================================================== */
-
-function checkForNewCompletedReports(
-  reports
-) {
-
-  if (
-    !Array.isArray(reports)
-  ) {
-    return;
-  }
-
-
-  /* ==================================================
-     FIRST LOAD
-
-     Store current statuses but DO NOT play sound.
-  ================================================== */
-
-  if (
-    !reportReadyTrackerInitialized
-  ) {
-
-    reports.forEach(
-      (report) => {
-
-        knownReportStatuses.set(
-          String(report._id),
-          report.status
-        );
-
-      }
-    );
-
-
-    reportReadyTrackerInitialized =
-      true;
-
-    return;
-  }
-
-
-  let newReportReady =
-    false;
-
-
-  /* ==================================================
-     CHECK STATUS CHANGES
-  ================================================== */
-
-  reports.forEach(
-    (report) => {
-
-      const id =
-        String(report._id);
-
-      const oldStatus =
-        knownReportStatuses.get(id);
-
-
-      const newStatus =
-        report.status;
-
-
-      /* ================================================
-         PROCESSING / PENDING → COMPLETED
-      ================================================ */
-
-      if (
-        newStatus === "completed" &&
-        oldStatus &&
-        oldStatus !== "completed"
-      ) {
-
-        newReportReady =
-          true;
-
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${firebaseToken}`
+        },
+        body: formData
+      });
+
+      if (!res.ok) {
+        throw new Error("Upload failed");
       }
 
+      loadUserReports();
+      startAutoRefresh();
 
-      /* ================================================
-         Store latest status
-      ================================================ */
-
-      knownReportStatuses.set(
-        id,
-        newStatus
+      showToast(
+        "⏳ Document uploaded... processing started"
       );
 
+    } catch (err) {
+      console.error("Upload failed:", err);
+      showToast("❌ Upload failed");
     }
-  );
-
-
-  /* ==================================================
-     PLAY SOUND ONCE
-  ================================================== */
-
-  if (newReportReady) {
-
-    playReportReadySound();
-
-    showToast(
-      "Your report is ready! 🎉"
-    );
-
-  }
-
+  });
 }
-/* ======================================================
-   FIREBASE TOKEN
-====================================================== */
-
-async function getFirebaseToken(
-  forceRefresh = false
-) {
-
-  const user =
-    auth.currentUser;
-
-  if (!user) {
-
-    throw new Error(
-      "User not logged in"
-    );
-
-  }
-
-  firebaseToken =
-    await user.getIdToken(
-      forceRefresh
-    );
-
-  return firebaseToken;
-
-}
-
-
-/* ======================================================
-   AUTH FETCH
-====================================================== */
-
-async function authFetch(
-  url,
-  options = {}
-) {
-
-  const token =
-    await getFirebaseToken();
-
-  const headers = {
-    ...(options.headers || {}),
-    Authorization:
-      `Bearer ${token}`
-  };
-
-  return fetch(
-    url,
-    {
-      ...options,
-      headers
-    }
-  );
-
-}
-
-
-/* ======================================================
-   LOAD REPORTS
-====================================================== */
-
-async function loadReports(
-  page = currentReportPage,
-  options = {},
-  hasRetried = false
-) {
-
-  try {
-
-    const {
-      silent = false
-    } = options;
-
-
-    if (!silent) {
-
-      if (reportTable) {
-
-        reportTable.innerHTML = `
-
-          <tr>
-
-            <td
-              colspan="5"
-              style="
-                text-align:center;
-                padding:30px;
-              "
-            >
-
-              Loading reports...
-
-            </td>
-
-          </tr>
-
-        `;
-
-      }
-
-    }
-
-
-    const safePage =
-      Math.max(
-        1,
-        Number(page) || 1
-      );
-
-
-    const response =
-      await authFetch(
-        `/api/reports?page=${safePage}&limit=${REPORTS_PER_PAGE}`
-      );
-
-
-    /* ==================================================
-       AUTH ERROR
-    ================================================== */
-
-if (response.status === 401) {
-
-  console.warn(
-    "⚠️ Authentication failed"
-  );
-
-  if (!options.retried) {
-
-    firebaseToken = null;
-
-    await getFirebaseToken(true);
-
-    return loadReports(
-      safePage,
-      {
-        ...options,
-        retried: true
-      }
-    );
-
-  }
-
-  console.error(
-    "❌ Fresh Firebase token also rejected by backend"
-  );
-
-  clearInterval(
-    autoRefreshInterval
-  );
-
-  if (reportTable) {
-
-    reportTable.innerHTML = `
-      <tr>
-        <td colspan="5"
-          style="text-align:center;padding:30px;color:red;">
-          Authentication failed. Please refresh the page.
-        </td>
-      </tr>
-    `;
-
-  }
-
-  return;
-
-}
-
-
-    if (!response.ok) {
-
-      const text =
-        await response.text();
-
-      throw new Error(
-        `Reports request failed: ${response.status} ${text}`
-      );
-
-    }
-
-
-    const data =
-      await response.json();
-
-
-    /* ==================================================
-       NEW PAGINATED RESPONSE
-    ================================================== */
-
-    let reports = [];
-
-    if (
-      data &&
-      Array.isArray(data.reports)
-    ) {
-
-      reports =
-        data.reports;
-
-      totalReportCount =
-        Number(data.total) || 0;
-
-      totalReportPages =
-        Math.max(
-          1,
-          Number(data.totalPages) || 1
-        );
-
-      currentReportPage =
-        Math.min(
-          Math.max(
-            1,
-            Number(data.page) || safePage
-          ),
-          totalReportPages
-        );
-
-    }
-
-    /* ==================================================
-       BACKWARD COMPATIBILITY
-       In case old backend is still running
-    ================================================== */
-
-    else if (
-      Array.isArray(data)
-    ) {
-
-      reports =
-        data;
-
-      totalReportCount =
-        data.length;
-
-      totalReportPages =
-        Math.max(
-          1,
-          Math.ceil(
-            data.length /
-            REPORTS_PER_PAGE
-          )
-        );
-
-      currentReportPage =
-        1;
-
-    }
-
-    else {
-
-      throw new Error(
-        "Invalid reports response"
-      );
-
-    }
-
-
-    currentReports =
-      reports;
-
-
-    /* ==================================================
-       RENDER
-    ================================================== */
-
-    renderReports(
-      reports
-    );
-
-
-    renderPagination();
-
-
-    updateReportExpiryTimers();
-
-
-    return reports;
-
-
-  } catch (error) {
-
-    console.error(
-      "❌ Load reports error:",
-      error
-    );
-
-
-    if (reportTable) {
-
-      reportTable.innerHTML = `
-
-        <tr>
-
-          <td
-            colspan="5"
-            style="
-              text-align:center;
-              padding:30px;
-              color:#ff6b6b;
-            "
-          >
-
-            Unable to load reports.
-
-            <br><br>
-
-            <button
-              type="button"
-              onclick="loadReports(${currentReportPage})"
-              class="view-btn"
-            >
-
-              Try Again
-
-            </button>
-
-          </td>
-
-        </tr>
-
-      `;
-
-    }
-
-
-    throw error;
-
-  }
-
-}
-
-
-/* ======================================================
-   RENDER REPORTS
-====================================================== */
-
-function renderReports(
-  reports
-) {
-
-  if (!reportTable) {
-    return;
-  }
