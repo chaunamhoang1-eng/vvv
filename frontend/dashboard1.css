@@ -40,9 +40,9 @@ button {
   font-family: inherit;
 }
 
-/* =========================
+/* =================================
    TOP NAVIGATION
-========================= */
+================================= */
 
 .topbar {
   height: 68px;
@@ -101,7 +101,9 @@ button {
   border-radius: 12px;
   color: #a5a8b2;
   font-size: 24px;
-  transition: .2s;
+  transition: .25s ease;
+  position: relative;
+  cursor: pointer;
 }
 
 .nav-icon:hover,
@@ -137,13 +139,94 @@ button {
   font-size: 18px;
 }
 
-.avatar {
-  cursor: pointer;
+/* =================================
+   FLOATING NAV ICON HOVER
+================================= */
+
+.topnav .nav-icon {
+  transform: translateY(0) scale(1);
+  transition:
+    transform .28s cubic-bezier(.2,.8,.2,1),
+    background .25s ease,
+    box-shadow .25s ease,
+    color .25s ease;
 }
 
-/* =========================
+.topnav .nav-icon:hover {
+  transform: translateY(-6px) scale(1.08);
+  background: rgba(255,255,255,.09);
+  box-shadow:
+    0 8px 20px rgba(0,0,0,.35),
+    0 0 16px rgba(80,160,255,.12);
+  z-index: 5;
+}
+
+.topnav .nav-icon.turnitin-icon:hover {
+  color: #35baff;
+  box-shadow:
+    0 8px 20px rgba(0,0,0,.3),
+    0 0 20px rgba(32,170,255,.22);
+}
+
+.topnav .nav-icon.humanizer-icon:hover {
+  color: #b69aff;
+  box-shadow:
+    0 8px 20px rgba(0,0,0,.3),
+    0 0 20px rgba(152,116,255,.23);
+}
+
+/* Tooltip */
+
+.topnav .nav-icon[title]::after {
+  content: attr(title);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 13px);
+  transform: translate(-50%, 7px);
+  padding: 7px 11px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 7px;
+  background: #20212a;
+  color: #f2f2f7;
+  font: 11px Inter, sans-serif;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  box-shadow: 0 8px 22px rgba(0,0,0,.35);
+  transition: .2s ease;
+}
+
+.topnav .nav-icon:hover::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+/* Tooltip arrow */
+
+.topnav .nav-icon[title]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  transform: translate(-50%, 5px);
+  border: 6px solid transparent;
+  border-top-color: #20212a;
+  opacity: 0;
+  visibility: hidden;
+  transition: .2s ease;
+}
+
+.topnav .nav-icon:hover::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+/* =================================
    MAIN PAGE
-========================= */
+================================= */
 
 .page {
   width: 100%;
@@ -151,7 +234,7 @@ button {
   height: calc(100vh - 68px);
   max-height: calc(100vh - 68px);
   margin: 0 auto;
-  padding: 27px clamp(22px, 5vw, 76px) 15px;
+  padding: 20px clamp(22px, 5vw, 76px) 25px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -180,7 +263,7 @@ button {
   justify-content: space-between;
   align-items: flex-end;
   gap: 24px;
-  margin: 13px 0 23px;
+  margin: 8px 0 15px;
 }
 
 .welcome-row h1 {
@@ -213,9 +296,9 @@ button {
   white-space: nowrap;
 }
 
-/* =========================
-   MAIN TWO COLUMN LAYOUT
-========================= */
+/* =================================
+   TWO COLUMN DASHBOARD
+================================= */
 
 .overview-grid {
   display: grid;
@@ -224,6 +307,7 @@ button {
   align-items: stretch;
   flex: 1;
   min-height: 0;
+  max-height: 590px;
   height: auto;
 }
 
@@ -234,15 +318,14 @@ button {
   min-width: 0;
 }
 
-/* =========================
-   LEFT USAGE PANEL
-========================= */
+/* =================================
+   USAGE PANEL
+================================= */
 
 .usage-panel {
   width: 100%;
   height: 100%;
   min-height: 0;
-  max-height: none;
   padding: 22px 20px;
   overflow-y: auto;
   overflow-x: hidden;
@@ -252,7 +335,7 @@ button {
   scrollbar-color: #a5a5a5 #f1f1f1;
 }
 
-/* White scrollbar like StudySolutions */
+/* Wider light scrollbar */
 
 .usage-panel::-webkit-scrollbar {
   width: 15px;
@@ -260,7 +343,6 @@ button {
 
 .usage-panel::-webkit-scrollbar-track {
   background: #f1f1f1;
-  border-radius: 0;
 }
 
 .usage-panel::-webkit-scrollbar-thumb {
@@ -305,9 +387,9 @@ button {
   white-space: nowrap;
 }
 
-/* =========================
+/* =================================
    USAGE CARDS
-========================= */
+================================= */
 
 .usage-card {
   display: flex;
@@ -318,14 +400,14 @@ button {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: rgba(255,255,255,.018);
-  transition: .2s;
+  transition: .25s ease;
 }
 
-.usage-card:hover,
-.service-link:hover,
-.activity-item:hover {
+.usage-card:hover {
+  transform: translateY(-3px);
   border-color: rgba(87,178,240,.28);
   background: rgba(72,142,201,.045);
+  box-shadow: 0 9px 22px rgba(0,0,0,.22);
 }
 
 .ring {
@@ -396,9 +478,9 @@ button {
   font-size: 18px;
 }
 
-/* =========================
+/* =================================
    SERVICES
-========================= */
+================================= */
 
 .services-label {
   font: 10px 'DM Mono', monospace;
@@ -417,7 +499,14 @@ button {
   border-radius: 13px;
   padding: 12px;
   margin-top: 9px;
-  transition: .2s;
+  transition: .25s ease;
+}
+
+.service-link:hover {
+  transform: translateY(-3px);
+  border-color: rgba(87,178,240,.28);
+  background: rgba(72,142,201,.045);
+  box-shadow: 0 9px 22px rgba(0,0,0,.22);
 }
 
 .service-link > span:nth-child(2) {
@@ -436,14 +525,14 @@ button {
   color: #7c8290;
 }
 
-/* =========================
-   RIGHT ACTIVITY PANEL
-========================= */
+/* =================================
+   ACTIVITY PANEL
+================================= */
 
 .activity-panel {
   height: 100%;
   min-height: 0;
-  padding: 22px 25px;
+  padding: 20px 25px 17px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -462,6 +551,13 @@ button {
   color: #d4d7e0;
   font-size: 11px;
   white-space: nowrap;
+  transition: .2s ease;
+}
+
+.outline-btn:hover,
+.small-action:hover {
+  transform: translateY(-2px);
+  border-color: rgba(87,178,240,.3);
 }
 
 /* Tabs */
@@ -499,7 +595,7 @@ button {
   font-size: 13px;
 }
 
-/* Activity list scroll */
+/* Activity scroll */
 
 .activity-list {
   display: flex;
@@ -508,7 +604,6 @@ button {
   padding: 18px 4px 10px 0;
   flex: 1;
   min-height: 0;
-  max-height: none;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -537,7 +632,12 @@ button {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: rgba(255,255,255,.018);
-  transition: .2s;
+  transition: .2s ease;
+}
+
+.activity-item:hover {
+  border-color: rgba(87,178,240,.28);
+  background: rgba(72,142,201,.045);
 }
 
 .activity-icon {
@@ -637,11 +737,11 @@ footer {
   display: none;
 }
 
-/* =========================
+/* =================================
    TABLET
-========================= */
+================================= */
 
-@media (max-width: 1000px) {
+@media (max-width: 1000px) and (min-width: 801px) {
   .topbar {
     padding: 0 25px;
   }
@@ -656,9 +756,9 @@ footer {
   }
 }
 
-/* =========================
+/* =================================
    MOBILE
-========================= */
+================================= */
 
 @media (max-width: 800px) {
   html,
@@ -686,6 +786,7 @@ footer {
     grid-template-columns: 1fr;
     flex: none;
     height: auto;
+    max-height: none;
   }
 
   .usage-panel {
@@ -712,6 +813,10 @@ footer {
     display: block;
   }
 }
+
+/* =================================
+   SMALL MOBILE
+================================= */
 
 @media (max-width: 600px) {
   .brand {
@@ -769,5 +874,19 @@ footer {
 
   .section-heading h2 {
     font-size: 17px;
+  }
+}
+
+/* =================================
+   REDUCED MOTION
+================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
   }
 }
