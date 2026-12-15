@@ -881,6 +881,156 @@ footer span {
   }
 }
 
+/* =========================================
+   PLAGX DASHBOARD — STUDYSOLUTIONS SPACING
+   Layout-only changes. Does not change JS.
+========================================= */
+
+/* Keep the page centered and match the reference width */
+.page {
+  width: min(1446px, calc(100% - 48px));
+  max-width: 1446px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 30px 0 18px;
+  height: calc(100vh - 68px);
+  max-height: calc(100vh - 68px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Reduce the gap above the welcome heading */
+.eyebrow {
+  margin-top: 0;
+}
+
+.welcome-row {
+  margin-top: 12px;
+  margin-bottom: 22px;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+/* Two-column proportions like StudySolutions */
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.5fr) minmax(0, 1fr);
+  gap: 24px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 590px;
+  height: auto;
+  align-items: stretch;
+}
+
+/* Usage panel: keep its own inner scrollbar */
+.usage-panel {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #555762 transparent;
+  overscroll-behavior: contain;
+}
+
+/* Activity panel stays fixed */
+.activity-panel {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Only activity items scroll inside the activity panel */
+.activity-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #555762 transparent;
+}
+
+/* Keep footer visible */
+.activity-footer {
+  flex-shrink: 0;
+}
+
+/* Reduce panel padding to match reference */
+.usage-panel {
+  padding: 22px;
+}
+
+.activity-panel {
+  padding: 22px 24px;
+}
+
+/* Slightly tighter usage cards */
+.usage-card {
+  margin-top: 12px;
+  padding: 16px 13px;
+}
+
+/* Footer spacing */
+.page > footer {
+  flex-shrink: 0;
+  padding-top: 14px;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .page {
+    width: calc(100% - 32px);
+    height: auto;
+    max-height: none;
+    min-height: calc(100vh - 68px);
+    overflow: visible;
+    padding: 28px 0 20px;
+  }
+
+  .overview-grid {
+    grid-template-columns: 1fr;
+    flex: none;
+    max-height: none;
+  }
+
+  .usage-panel {
+    height: 500px;
+    max-height: 65vh;
+  }
+
+  .activity-panel {
+    height: 490px;
+    min-height: 450px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .page {
+    width: calc(100% - 30px);
+    padding: 24px 0;
+  }
+
+  .welcome-row {
+    margin-bottom: 18px;
+  }
+
+  .usage-panel,
+  .activity-panel {
+    padding: 16px;
+  }
+
+  .usage-card {
+    padding: 13px 10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
