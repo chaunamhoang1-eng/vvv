@@ -13,7 +13,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyAbvVgUW6H3sJBY3Sng7JSCzyBFN1PxrnQ",
+  apiKey: "AIzaSyAbvVvG6H3sJBY3Sng7JSCzyBFN1PxrnQ",
   authDomain: "login-98c26.firebaseapp.com",
   projectId: "login-98c26",
   storageBucket: "login-98c26.firebasestorage.app",
@@ -33,6 +33,13 @@ const $ = (id) => document.getElementById(id);
 
 let reports = [];
 let activeFilter = "all";
+
+// ================= COLORS =================
+
+const TURNITIN_COLOR = "#35C98A";
+const HUMANIZER_COLOR = "#A78BFA";
+
+// ================= HELPERS =================
 
 function dateLabel(value) {
   if (!value) return "Date unavailable";
@@ -55,10 +62,20 @@ function formatNumber(value) {
   return (Number(value) || 0).toLocaleString("en-IN");
 }
 
+function formatPercentage(value) {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) return "0%";
+
+  return `${Number(number.toFixed(2))}%`;
+}
+
 function setText(id, value) {
   const element = $(id);
   if (element) element.textContent = value;
 }
+
+// ================= AUTH FETCH =================
 
 async function authFetch(url) {
   const user = auth.currentUser;
@@ -76,7 +93,8 @@ async function authFetch(url) {
   });
 }
 
-// Update circular progress ring.
+// ================= CIRCULAR PROGRESS =================
+
 function updateRing(elementId, percentage, color) {
   const ring = $(elementId);
 
@@ -93,13 +111,17 @@ function updateRing(elementId, percentage, color) {
     `${safeValue}%`
   );
 
-  if (color) {
-    ring.style.setProperty("--usage-color", color);
-  }
+  ring.style.setProperty(
+    "--usage-color",
+    color
+  );
 }
+
+// ================= EMPTY ACTIVITY =================
 
 function showEmpty(title, message) {
   const list = $("activityList");
+
   if (!list) return;
 
   list.innerHTML = `
@@ -111,10 +133,14 @@ function showEmpty(title, message) {
   `;
 }
 
+// ================= RENDER ACTIVITY =================
+
 function renderActivity() {
-  const items = activeFilter === "humanizer" ? [] : reports;
+  const items =
+    activeFilter === "humanizer" ? [] : reports;
 
   const list = $("activityList");
+
   if (!list) return;
 
   list.innerHTML = "";
@@ -124,6 +150,7 @@ function renderActivity() {
       activeFilter === "humanizer"
         ? "Humanizer activity"
         : "No activity yet",
+
       activeFilter === "humanizer"
         ? "Open Humanizer to start working with text."
         : "Your completed and processing Turnitin submissions will appear here."
@@ -153,6 +180,7 @@ function renderActivity() {
     copy.className = "activity-copy";
 
     const name = document.createElement("b");
+
     name.textContent =
       report.filename ||
       report.originalName ||
@@ -184,13 +212,16 @@ function renderActivity() {
   );
 }
 
-// Load usage information.
+// ================= LOAD USAGE =================
+
 async function loadUsage() {
   try {
     const response = await authFetch("/api/user/status");
 
     if (!response.ok) {
-      throw new Error(`Usage request failed (${response.status})`);
+      throw new Error(
+        `Usage request failed (${response.status})`
+      );
     }
 
     const data = await response.json();
@@ -203,17 +234,22 @@ async function loadUsage() {
       turnitin.remaining ?? data.credits ?? 0
     );
 
-    const usedCredits = Number(turnitin.used ?? 0);
+    const usedCredits = Number(
+      turnitin.used ?? 0
+    );
 
     const purchasedCredits = Number(
       turnitin.purchased ?? 0
     );
 
-    // This is usage percentage since the latest purchase.
-    const usedPercentage = turnitin.usedPercentage ??
+    const usedPercentage =
+      turnitin.usedPercentage ??
       turnitin.percentage;
 
-    setText("creditCount", formatNumber(remainingCredits));
+    setText(
+      "creditCount",
+      formatNumber(remainingCredits)
+    );
 
     if (
       usedPercentage === null ||
@@ -227,22 +263,34 @@ async function loadUsage() {
         "Purchase credits to track usage"
       );
 
-      updateRing("turnitinRing", 0, "#38bdf8");
+      updateRing(
+        "turnitinRing",
+        0,
+        TURNITIN_COLOR
+      );
 
     } else {
       const percentage = Math.max(
         0,
-        Math.min(100, Number(usedPercentage))
+        Math.min(100, Number(usedPercentage) || 0)
       );
 
-      setText("creditRing", `${percentage}%`);
+      setText(
+        "creditRing",
+        formatPercentage(percentage)
+      );
 
       setText(
         "turnitinUsageText",
         `${formatNumber(usedCredits)} used of ${formatNumber(purchasedCredits)} credits`
       );
 
-      updateRing("turnitinRing", percentage, "#38bdf8");
+      // GREEN progress ring.
+      updateRing(
+        "turnitinRing",
+        percentage,
+        TURNITIN_COLOR
+      );
     }
 
     // ================= HUMANIZER =================
@@ -261,7 +309,6 @@ async function loadUsage() {
       humanizer.purchasedWords ?? 0
     );
 
-    // Humanizer ring shows remaining word percentage.
     const remainingPercentage =
       humanizer.remainingPercentage ??
       humanizer.percentage;
@@ -276,24 +323,31 @@ async function loadUsage() {
       remainingPercentage === undefined ||
       purchasedWords <= 0
     ) {
-      setText("humanizerPercentage", "—");
+      setText(
+        "humanizerPercentage",
+        "—"
+      );
 
       setText(
         "humanizerUsageText",
         "Purchase a package to track usage"
       );
 
-      updateRing("humanizerRing", 0, "#a78bfa");
+      updateRing(
+        "humanizerRing",
+        0,
+        HUMANIZER_COLOR
+      );
 
     } else {
       const percentage = Math.max(
         0,
-        Math.min(100, Number(remainingPercentage))
+        Math.min(100, Number(remainingPercentage) || 0)
       );
 
       setText(
         "humanizerPercentage",
-        `${percentage}%`
+        `${Math.round(percentage)}%`
       );
 
       setText(
@@ -301,11 +355,19 @@ async function loadUsage() {
         `${formatNumber(usedWords)} used of ${formatNumber(purchasedWords)} words`
       );
 
-      updateRing("humanizerRing", percentage, "#a78bfa");
+      // PURPLE progress ring.
+      updateRing(
+        "humanizerRing",
+        percentage,
+        HUMANIZER_COLOR
+      );
     }
 
   } catch (error) {
-    console.warn("Could not load usage:", error);
+    console.warn(
+      "Could not load usage:",
+      error
+    );
 
     setText("creditCount", "—");
     setText("creditRing", "—");
@@ -313,12 +375,20 @@ async function loadUsage() {
     setText("humanizerWordsRemaining", "—");
     setText("humanizerPercentage", "—");
 
-    setText("turnitinUsageText", "Usage unavailable");
-    setText("humanizerUsageText", "Usage unavailable");
+    setText(
+      "turnitinUsageText",
+      "Usage unavailable"
+    );
+
+    setText(
+      "humanizerUsageText",
+      "Usage unavailable"
+    );
   }
 }
 
-// Load recent reports.
+// ================= LOAD REPORTS =================
+
 async function loadReports() {
   try {
     const response = await authFetch(
@@ -342,16 +412,24 @@ async function loadReports() {
     renderActivity();
 
   } catch (error) {
-    console.warn("Could not load recent reports:", error);
+    console.warn(
+      "Could not load recent reports:",
+      error
+    );
 
     showEmpty(
       "Activity unavailable",
       "Please open Turnitin Reports to view your report history."
     );
 
-    setText("activityCount", "Could not load reports");
+    setText(
+      "activityCount",
+      "Could not load reports"
+    );
   }
 }
+
+// ================= LOAD DASHBOARD =================
 
 async function loadDashboard() {
   await Promise.all([
@@ -360,7 +438,8 @@ async function loadDashboard() {
   ]);
 }
 
-// Activity filters.
+// ================= ACTIVITY FILTERS =================
+
 document.querySelectorAll(".tab").forEach(button => {
   button.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach(tab => {
@@ -375,21 +454,28 @@ document.querySelectorAll(".tab").forEach(button => {
   });
 });
 
-// Logout.
+// ================= LOGOUT =================
+
 const logoutButton = $("logoutBtn");
 
 if (logoutButton) {
   logoutButton.addEventListener("click", async () => {
     try {
       await signOut(auth);
+
       window.location.href = "/login.html";
+
     } catch (error) {
-      console.error("Logout failed:", error);
+      console.error(
+        "Logout failed:",
+        error
+      );
     }
   });
 }
 
-// Authentication.
+// ================= AUTHENTICATION =================
+
 onAuthStateChanged(auth, async user => {
   if (!user) {
     window.location.href = "/login.html";
