@@ -912,6 +912,44 @@ button {
 }
 
 
+/* Turnitin usage ring - green progress */
+#turnitinRing {
+    --progress: 0;
+    --ring-color: #35c98a;
+
+    background: conic-gradient(
+        from -90deg,
+        var(--ring-color) calc(var(--progress) * 1%),
+        #292c38 0
+    );
+
+    border: none !important;
+    position: relative;
+    isolation: isolate;
+}
+
+/* Inner dark circle */
+#turnitinRing::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    background: #111116;
+    z-index: -1;
+}
+
+/* Keep percentage text visible */
+#turnitinRing span {
+    position: relative;
+    z-index: 1;
+    color: #ffffff;
+}
+
+/* Humanizer keeps its purple ring */
+#humanizerRing {
+    --ring-color: #a78bfa;
+}
+
 /* ACTIVITY FOOTER */
 
 .activity-footer {
