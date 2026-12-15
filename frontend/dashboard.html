@@ -1,32 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
   <meta charset="UTF-8" />
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0"
-  />
-
-  <title>Dashboard – plagxdetector.com</title>
-
-
-  <!-- ======================================================
-       CSS
-  ====================================================== -->
-
-  <link
-    rel="stylesheet"
-    href="dashboard.css"
-  />
-
-
-  <!-- ======================================================
-       FIREBASE AUTH GUARD
-  ====================================================== -->
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#08090d" />
+  <title>Turnitin Similarity &amp; AI Check – PlagX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dashboard.css" />
   <script type="module">
 
     import {
@@ -94,605 +76,103 @@
     );
 
   </script>
-
 </head>
-
-
-<body>
-
-
-<!-- ======================================================
-     MOBILE TOP BAR
-====================================================== -->
-
-<header class="mobile-header">
-
-
-  <!-- MENU -->
-
-  <button
-    class="menu-btn"
-    onclick="openDrawer()">
-
-    ☰
-
-  </button>
-
-
-  <!-- BRAND -->
-
-  <span class="mobile-title">
-
-    <a
-      href="https://plagxdetector.com"
-      target="_blank"
-      rel="noopener">
-
-      plagxdetector.com
-
+<body class="study-dashboard">
+  <header class="study-topbar">
+    <a class="study-brand" href="/dashboard1.html" aria-label="PlagX home">
+      <span class="brand-mark">P</span><span>plagx<span class="brand-muted">detector</span></span>
     </a>
-
-  </span>
-
-
-  <!-- THEME -->
-
-  <button
-    class="theme-switch"
-    onclick="toggleTheme()"
-    id="mobileThemeSwitch"
-    type="button">
-
-    <span id="mobileThemeIcon">
-      🌙
-    </span>
-
-    <span id="mobileThemeText">
-      Dark
-    </span>
-
-  </button>
-
-
-</header>
-
-
-
-<!-- ======================================================
-     DESKTOP SIDEBAR
-====================================================== -->
-
-<aside class="sidebar">
-
-
-  <!-- BRAND -->
-
-  <h2 class="brand">
-
-    <a
-      href="https://plagxdetector.com"
-      target="_blank"
-      rel="noopener">
-
-      plagxdetector.com
-
-    </a>
-
-  </h2>
-
-
-
-  <!-- NAVIGATION -->
-
-  <nav>
-
-
-    <!-- DASHBOARD -->
-
-    <a class="active">
-
-      Dashboard
-
-    </a>
-
-
-
-    <!-- CREDITS -->
-
-   <a href="/dashboard.html#credits" id="creditItem">
-  <span class="menu-icon credit-icon">
-    <svg viewBox="0 0 24 24" fill="none"
-         stroke="currentColor"
-         stroke-width="2"
-         stroke-linecap="round"
-         stroke-linejoin="round">
-      <circle cx="12" cy="12" r="8"></circle>
-      <path d="M12 8v8"></path>
-      <path d="M9.5 10h5"></path>
-      <path d="M9.5 14h5"></path>
-    </svg>
-  </span>
-  Credits: <span id="credits">0</span>
-</a>
-
-
-
-    <!-- PURCHASE -->
-
-    <a
-      onclick="redirectToPurchase()">
-
-      💳 Purchase / Plans
-
-    </a>
-
-
-
-    <!-- PURCHASE HISTORY -->
-
-    <a
-      onclick="showPurchaseHistory()">
-
-      🧾 Purchase History
-
-    </a>
-
-
-
-    <!-- HUMANIZER -->
-
-    <a
-      onclick="window.location.href='/humanize'">
-
-      ✍️ Humanize Text
-
-    </a>
-
-<a href="/referrals.html" class="sidebar-link referral-link">
-  🎁 <span>Refer & Earn</span>
-</a>
-
-    <!-- ACCOUNT -->
-
-    <a
-      onclick="openAccount()">
-
-      👤 My Account
-
-    </a>
-
-
-  </nav>
-
-
-
-  <!-- LOGOUT -->
-
-  <button
-    class="logout-btn"
-    onclick="logout()">
-
-    Logout
-
-  </button>
-
-
-</aside>
-
-
-
-<!-- ======================================================
-     MOBILE DRAWER
-====================================================== -->
-
-<aside
-  class="mobile-drawer"
-  id="mobileDrawer">
-
-
-  <!-- DRAWER BRAND -->
-
-  <h3 class="drawer-title">
-
-    <a
-      href="https://plagxdetector.com"
-      target="_blank"
-      rel="noopener">
-
-      plagxdetector.com
-
-    </a>
-
-  </h3>
-
-
-
-  <!-- DASHBOARD -->
-
-  <a class="active">
-
-    Dashboard
-
-  </a>
-
-
-
-  <!-- CREDITS -->
-
-<a href="/dashboard.html#credits" id="creditItemMobile">
-
-  <span class="menu-icon credit-icon">
-    <svg viewBox="0 0 24 24"
-         fill="none"
-         stroke="currentColor"
-         stroke-width="2"
-         stroke-linecap="round"
-         stroke-linejoin="round">
-
-      <circle cx="12" cy="12" r="8"></circle>
-      <path d="M12 8v8"></path>
-      <path d="M9.5 10h5"></path>
-      <path d="M9.5 14h5"></path>
-
-    </svg>
-  </span>
-
-  Credits: <span id="creditsMobile">0</span>
-
-</a>
-
-
-
-  <!-- PURCHASE -->
-
-  <a
-    onclick="redirectToPurchase()">
-
-    Purchase / Plans
-
-  </a>
-
-
-
-  <!-- PURCHASE HISTORY -->
-
-  <a
-    onclick="showPurchaseHistory()">
-
-    🧾 Purchase History
-
-  </a>
-
-
-
-  <!-- HUMANIZER -->
-
-  <a
-    onclick="window.location.href='/humanize'">
-
-    ✍️ Humanize Text
-
-  </a>
-
-<a href="/referrals.html" class="sidebar-link referral-link">
-  🎁 <span>Refer & Earn</span>
-</a>
-
-  <!-- ACCOUNT -->
-
-  <a
-    onclick="openAccount()">
-
-    My Account
-
-  </a>
-
-
-
-  <!-- LOGOUT -->
-
-  <a
-    onclick="logout()">
-
-    Sign Out
-
-  </a>
-
-
-</aside>
-
-
-
-<!-- ======================================================
-     MOBILE OVERLAY
-====================================================== -->
-
-<div
-  class="drawer-overlay"
-  id="overlay"
-  onclick="closeDrawer()">
-
-</div>
-
-
-
-<!-- ======================================================
-     MAIN
-====================================================== -->
-
-<main class="main">
-
-
-  <!-- ====================================================
-       DESKTOP HEADER
-  ===================================================== -->
-
-  <header class="desktop-header">
-
-
-    <h1>
-
-      Dashboard
-
-    </h1>
-
-
-
-    <div class="header-actions">
-
-
-      <!-- EXPIRY CARD -->
-
-      <div class="expiry-card">
-
-
-        <div class="expiry-icon">
-
-          📅
-
-        </div>
-
-
-        <div class="expiry-text">
-
-
-          <span class="expiry-label">
-
-            EXPIRES
-
-          </span>
-
-
-          <span
-            class="expiry-date"
-            id="expiryDate">
-
-            —
-
-          </span>
-
-
-        </div>
-
-
-      </div>
-
-
-
-      <!-- THEME SWITCH -->
-
-      <button
-        class="theme-switch"
-        onclick="toggleTheme()"
-        id="desktopThemeSwitch"
-        type="button">
-
-        <span id="desktopThemeIcon">
-
-          🌙
-
-        </span>
-
-        <span id="desktopThemeText">
-
-          Dark
-
-        </span>
-
-      </button>
-
-
-
-
-
-
-
-      <!-- LOGOUT -->
-
-      <button
-        class="account-btn"
-        onclick="logout()">
-
-        Logout
-
-      </button>
-
-
+    <nav class="study-nav" aria-label="Main navigation">
+      <a class="nav-icon active" href="/dashboard.html" title="Dashboard" aria-label="Dashboard">⌂</a>
+      <a class="nav-icon" href="#upload" title="Turnitin check" aria-label="Turnitin check">↗</a>
+      <a class="nav-icon purple" href="/humanize" title="Humanizer" aria-label="Humanizer">✦</a>
+      <a class="nav-icon" href="#history" title="Submission history" aria-label="Submission history">◷</a>
+      <button class="nav-icon" type="button" onclick="openAccount()" title="My account" aria-label="My account">♙</button>
+    </nav>
+    <div class="topbar-actions">
+      <button class="top-icon" type="button" onclick="toggleTheme()" id="desktopThemeSwitch" title="Toggle theme"><span id="desktopThemeIcon">☾</span><span id="desktopThemeText">Dark</span></button>
+      <button class="top-icon logout-top" type="button" onclick="logout()" title="Sign out">↗</button>
     </div>
-
-
   </header>
 
-
-
-  <!-- ====================================================
-       UPLOAD
-  ===================================================== -->
-
-  <section class="upload-section">
-
-  <h2>
-    Upload Document
-  </h2>
-
-  <p>
-    Supported:  DOCX, TXT
-  </p>
-
-  <form
-    id="uploadForm"
-    enctype="multipart/form-data"
-  >
-
-    <input
-      type="file"
-      id="fileInput"
-      name="file"
-      accept=".doc,.docx,.txt"
-      required
-    />
-
-    <button
-      type="submit"
-      class="upload-btn"
-    >
-      Upload →
-    </button>
-
-  </form>
-
-</section>
-
-
-
-  <!-- ====================================================
-       RECENT REPORTS
-  ===================================================== -->
-
-  <section class="results-section">
-
-
-    <h2>
-
-      Your Recent Reports
-
-    </h2>
-
-
-
-    <table>
-
-
-      <thead>
-
-        <tr>
-
-
-          <th>
-
-            Document
-
-          </th>
-
-
-
-          <th>
-
-            AI
-
-          </th>
-
-
-
-          <th>
-
-            Plagiarism
-
-          </th>
-
-
-
-          <th>
-
-            Date
-
-          </th>
-
-
-
-          <th>
-
-            Actions
-
-          </th>
-
-
-        </tr>
-
-      </thead>
-
-
-
-      <!-- ==================================================
-           REPORT TABLE
-           dashboard.js injects rows here
-      ================================================== -->
-
-      <tbody
-        id="reportTable">
-
-        <!--
-          Injected by dashboard.js
-
-          Existing report functionality remains here:
-
-          • File name
-          • AI percentage
-          • Plagiarism percentage
-          • Date
-          • View button
-          • Completed button
-          • 24-hour countdown
-          • Delete button
-        -->
-
-      </tbody>
-
-
-    </table>
-
-
-
-    <!-- ==================================================
-         PAGINATION
-         MAXIMUM 5 REPORTS PER PAGE
-    ================================================== -->
-
-    <div
-      id="paginationWrapper"
-      class="pagination-wrapper">
-
-      <!--
-        dashboard.js will generate pagination here.
-
-        Example:
-
-        Showing 1–5 of 117
-
-        ←  1  2  3  4  5  ...  24  →
-
-        The total is dynamic for each user.
-      -->
-
-    </div>
-
-
-  </section>
-
-
-</main>
-
-
+  <main class="study-main">
+    <div class="page-kicker"><span class="kicker-line"></span><span>TURNITIN WORKSPACE</span></div>
+    <section class="page-heading">
+      <div>
+        <h1>Turnitin Similarity &amp; AI Check</h1>
+        <p>Upload a document to measure similarity and AI detection scores in minutes.</p>
+      </div>
+      <div class="quota-pill">
+        <span class="quota-dot"></span>
+        <span class="quota-name">TURNITIN QUOTA</span>
+        <span class="quota-label">AVAILABLE CREDITS</span>
+        <strong id="credits">—</strong>
+        <span class="quota-extra">PlagX credits</span>
+        <button type="button" class="quota-refresh" onclick="loadUserStatus()" title="Refresh credits" aria-label="Refresh credits">⟳</button>
+      </div>
+    </section>
+
+    <section class="upload-panel-study" id="upload">
+      <div class="upload-panel-heading">
+        <div>
+          <h2>Check your document</h2>
+          <p>Upload a file to measure similarity and AI detection scores.</p>
+        </div>
+        <span class="secure-pill">♧ &nbsp;Private &amp; secure</span>
+      </div>
+      <form id="uploadForm" enctype="multipart/form-data">
+        <label class="drop-zone" for="fileInput" id="dropZone">
+          <span class="upload-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></span>
+          <strong>Drag &amp; drop your document</strong>
+          <span class="drop-subtitle">or tap to browse files</span>
+          <span class="file-tags"><span>DOCX</span><span>DOC</span><span>TXT</span></span>
+          <span class="browse-button">Browse files</span>
+          <span class="selected-file" id="selectedFileName">No file selected</span>
+          <input type="file" id="fileInput" name="file" accept=".doc,.docx,.txt" required />
+        </label>
+        <div class="upload-form-footer">
+          <span class="privacy-note"><span>♧</span> Files are handled securely for your report.</span>
+          <button type="submit" class="submit-analysis" id="uploadButton">Submit for analysis <span>→</span></button>
+        </div>
+      </form>
+    </section>
+
+    <section class="report-settings">
+      <details>
+        <summary><span>☷</span> Report Settings <span class="settings-chevron">⌄</span></summary>
+        <div class="settings-content">Your existing report processing settings are applied automatically.</div>
+      </details>
+    </section>
+
+    <section class="history-section results-section" id="history">
+      <div class="history-heading">
+        <div><h2>Submission History</h2><p>View and manage your Turnitin submissions</p></div>
+        <span class="history-count" id="historyCount">YOUR REPORTS</span>
+      </div>
+      <div class="history-table-wrap">
+        <table class="history-table">
+          <thead><tr><th>DOCUMENT</th><th>AI</th><th>SIMILARITY</th><th>SUBMITTED</th><th>ACTIONS</th></tr></thead>
+          <tbody id="reportTable"><tr><td colspan="5" class="loading-cell">Loading submissions...</td></tr></tbody>
+        </table>
+      </div>
+      <div id="paginationWrapper" class="pagination-wrapper">
+        <div class="pagination-info" id="paginationInfo">Showing 0–0 of 0</div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="mobile-drawer" id="mobileDrawer">
+    <h3 class="drawer-title"><a href="/dashboard1.html">plagxdetector.com</a></h3>
+    <a class="active" href="/dashboard.html">Dashboard</a>
+    <a id="creditItemMobile">Credits: <span id="creditsMobile">—</span></a>
+    <a onclick="redirectToPurchase()">Purchase / Plans</a>
+    <a onclick="showPurchaseHistory()">🧾 Purchase History</a>
+    <a href="/humanize">✍️ Humanize Text</a>
+    <a onclick="openAccount()">My Account</a>
+    <a onclick="logout()">Sign Out</a>
+  </aside>
+  <div class="drawer-overlay" id="overlay" onclick="closeDrawer()"></div>
 
 <!-- ======================================================
      ACCOUNT PANEL
@@ -733,6 +213,7 @@
 
     <p>
 
+
       <strong>
 
         Email
@@ -750,6 +231,7 @@
 
       </span>
 
+
     </p>
 
 
@@ -757,6 +239,7 @@
     <!-- CREDITS -->
 
     <p>
+
 
       <strong>
 
@@ -774,6 +257,7 @@
         —
 
       </span>
+
 
     </p>
 
@@ -796,86 +280,9 @@
 
 
 
-<!-- ======================================================
-     MOBILE BOTTOM NAV
-====================================================== -->
-
-<nav class="bottom-nav">
 
 
-  <!-- DASHBOARD -->
-
-  <a class="active">
-
-    Dashboard
-
-  </a>
-
-
-
-  <!-- PLANS -->
-
-  <a
-    onclick="redirectToPurchase()">
-
-    Plans
-
-  </a>
-
-
-
-  <!-- HISTORY -->
-
-  <a
-    onclick="showPurchaseHistory()">
-
-    🧾 History
-
-  </a>
-
-
-
-  <!-- ACCOUNT -->
-
-  <a
-    onclick="openAccount()">
-
-    Account
-
-  </a>
-
-
-
-  <!-- HUMANIZER -->
-
-  <a
-    onclick="window.location.href='/humanize'">
-
-    ✍️ Humanize
-
-  </a>
-
-
-</nav>
-
-
-
-<!-- ======================================================
-     MAIN DASHBOARD JAVASCRIPT
-====================================================== -->
-
-<script
-  type="module"
-  src="dashboard.js">
-
-</script>
-
-
-
-<!-- ======================================================
-     THEME + MOBILE DRAWER
-====================================================== -->
-
+  <script type="module" src="dashboard-redesigned.js"></script>
 <script>
 
 
@@ -1086,8 +493,5 @@ function closeDrawer() {
 
 
 </script>
-
-
 </body>
-
 </html>
