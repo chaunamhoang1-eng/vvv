@@ -1,4 +1,3 @@
-
 import {
   initializeApp,
   getApps
@@ -89,7 +88,91 @@ async function authFetch(url) {
   });
 }
 
-// Circular progress ring.
+/* =========================================
+   PROFILE: EMAIL, AVATAR AND DROPDOWN
+========================================= */
+
+function setProfile(user) {
+  const email = user.email || "No email available";
+
+  // Always use the first character of the login email.
+  const firstLetter = user.email
+    ? user.email.trim().charAt(0).toUpperCase()
+    : "U";
+
+  setText("profileAvatar", firstLetter);
+  setText("dropdownAvatar", firstLetter);
+  setText("profileEmail", email);
+
+  const displayName = user.displayName
+    ? user.displayName.trim().split(/\s+/)[0]
+    : "";
+
+  setText(
+    "userName",
+    displayName ? `, ${displayName}` : ""
+  );
+}
+
+function closeProfileDropdown() {
+  const dropdown = $("profileDropdown");
+  const trigger = $("profileTrigger");
+
+  if (dropdown) dropdown.hidden = true;
+  if (trigger) trigger.setAttribute("aria-expanded", "false");
+}
+
+function setupProfileDropdown() {
+  const trigger = $("profileTrigger");
+  const dropdown = $("profileDropdown");
+  const wrapper = $("navProfile");
+
+  if (!trigger || !dropdown || !wrapper) return;
+
+  trigger.addEventListener("click", event => {
+    event.stopPropagation();
+
+    const isOpen = !dropdown.hidden;
+
+    dropdown.hidden = isOpen;
+    trigger.setAttribute("aria-expanded", String(!isOpen));
+  });
+
+  dropdown.addEventListener("click", event => {
+    event.stopPropagation();
+  });
+
+  document.addEventListener("click", event => {
+    if (!wrapper.contains(event.target)) {
+      closeProfileDropdown();
+    }
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeProfileDropdown();
+    }
+  });
+
+  const logoutButton = $("profileLogout");
+
+  if (logoutButton) {
+    logoutButton.addEventListener("click", async () => {
+      try {
+        await signOut(auth);
+        window.location.href = "/login.html";
+      } catch (error) {
+        console.error("Logout failed:", error);
+        alert("Could not sign out. Please try again.");
+      }
+    });
+  }
+}
+
+/* =========================================
+   CIRCULAR USAGE RING
+========================================= */
+
 function updateRing(elementId, percentage, color) {
   const ring = $(elementId);
 
@@ -112,6 +195,10 @@ function updateRing(elementId, percentage, color) {
   );
 }
 
+/* =========================================
+   ACTIVITY
+========================================= */
+
 function showEmpty(title, message) {
   const list = $("activityList");
   if (!list) return;
@@ -126,9 +213,9 @@ function showEmpty(title, message) {
 }
 
 function renderActivity() {
-  const items = activeFilter === "humanizer" ? [] : reports;
-
+  const items = reports;
   const list = $("activityList");
+
   if (!list) return;
 
   list.innerHTML = "";
@@ -188,7 +275,6 @@ function renderActivity() {
     status.textContent = report.status || "Submitted";
 
     row.append(icon, copy, status);
-
     list.append(row);
   });
 
@@ -198,7 +284,10 @@ function renderActivity() {
   );
 }
 
-// Load usage information.
+/* =========================================
+   LOAD TURNITIN AND HUMANIZER USAGE
+========================================= */
+
 async function loadUsage() {
   try {
     const response = await authFetch("/api/user/status");
@@ -209,7 +298,7 @@ async function loadUsage() {
 
     const data = await response.json();
 
-    // ================= TURNITIN =================
+    // -------- TURNITIN --------
 
     const turnitin = data.turnitin || {};
 
@@ -226,18 +315,11 @@ async function loadUsage() {
     const usedPercentage =
       turnitin.usedPercentage ?? turnitin.percentage;
 
-    setText(
-      "creditCount",
-      formatNumber(remainingCredits)
-    );
+    setText("creditCount", formatNumber(remainingCredits));
 
-    if (
-      usedPercentage === null ||
-      usedPercentage === undefined ||
-      purchasedCredits <= 0
-    ) {
-      setText("creditRing", "—");
-
+    if (purchasedCredits <= 0) {
+      // No purchase: show 0%, not a dash.
+      setText("creditRing", "0%");
       setText(
         "turnitinUsageText",
         "Purchase credits to track usage"
@@ -246,15 +328,11 @@ async function loadUsage() {
       updateRing("turnitinRing", 0, TURNITIN_COLOR);
 
     } else {
-      const percentage = Math.max(
-        0,
-        Math.min(100, Number(usedPercentage))
-      );
+      const percentage = Number.isFinite(Number(usedPercentage))
+        ? Math.max(0, Math.min(100, Number(usedPercentage)))
+        : 0;
 
-      setText(
-        "creditRing",
-        formatPercentage(percentage)
-      );
+      setText("creditRing", formatPercentage(percentage));
 
       setText(
         "turnitinUsageText",
@@ -268,7 +346,7 @@ async function loadUsage() {
       );
     }
 
-    // ================= HUMANIZER =================
+    // -------- HUMANIZER --------
 
     const humanizer = data.humanizer || {};
 
@@ -293,12 +371,9 @@ async function loadUsage() {
       formatNumber(remainingWords)
     );
 
-    if (
-      remainingPercentage === null ||
-      remainingPercentage === undefined ||
-      purchasedWords <= 0
-    ) {
-      setText("humanizerPercentage", "—");
+    if (purchasedWords <= 0) {
+      // No purchase: show 0%, not a dash.
+      setText("humanizerPercentage", "0%");
 
       setText(
         "humanizerUsageText",
@@ -312,10 +387,9 @@ async function loadUsage() {
       );
 
     } else {
-      const percentage = Math.max(
-        0,
-        Math.min(100, Number(remainingPercentage))
-      );
+      const percentage = Number.isFinite(Number(remainingPercentage))
+        ? Math.max(0, Math.min(100, Number(remainingPercentage)))
+        : 0;
 
       setText(
         "humanizerPercentage",
@@ -337,18 +411,23 @@ async function loadUsage() {
   } catch (error) {
     console.warn("Could not load usage:", error);
 
-    setText("creditCount", "—");
-    setText("creditRing", "—");
-
-    setText("humanizerWordsRemaining", "—");
-    setText("humanizerPercentage", "—");
+    setText("creditCount", "0");
+    setText("creditRing", "0%");
+    setText("humanizerWordsRemaining", "0");
+    setText("humanizerPercentage", "0%");
 
     setText("turnitinUsageText", "Usage unavailable");
     setText("humanizerUsageText", "Usage unavailable");
+
+    updateRing("turnitinRing", 0, TURNITIN_COLOR);
+    updateRing("humanizerRing", 0, HUMANIZER_COLOR);
   }
 }
 
-// Load recent reports.
+/* =========================================
+   LOAD RECENT REPORTS
+========================================= */
+
 async function loadReports() {
   try {
     const response = await authFetch(
@@ -390,7 +469,10 @@ async function loadDashboard() {
   ]);
 }
 
-// Activity filters.
+/* =========================================
+   ACTIVITY FILTERS
+========================================= */
+
 document.querySelectorAll(".tab").forEach(button => {
   button.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach(tab => {
@@ -405,35 +487,19 @@ document.querySelectorAll(".tab").forEach(button => {
   });
 });
 
-// Logout.
-const logoutButton = $("logoutBtn");
+/* =========================================
+   AUTHENTICATION
+========================================= */
 
-if (logoutButton) {
-  logoutButton.addEventListener("click", async () => {
-    try {
-      await signOut(auth);
-      window.location.href = "/login.html";
-    } catch (error) {
-      console.error("Logout failed:", error);
-    }
-  });
-}
+setupProfileDropdown();
 
-// Authentication.
 onAuthStateChanged(auth, async user => {
   if (!user) {
     window.location.href = "/login.html";
     return;
   }
 
-  const displayName = user.displayName
-    ? user.displayName.split(" ")[0]
-    : "";
-
-  setText(
-    "userName",
-    displayName ? `, ${displayName}` : ""
-  );
+  setProfile(user);
 
   await loadDashboard();
 });
