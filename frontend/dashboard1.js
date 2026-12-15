@@ -55,6 +55,11 @@ function formatNumber(value) {
   return (Number(value) || 0).toLocaleString("en-IN");
 }
 
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = value;
+}
+
 async function authFetch(url) {
   const user = auth.currentUser;
 
@@ -79,12 +84,9 @@ function updateRing(elementId, percentage, color) {
 
   const value = Number(percentage);
 
-  if (!Number.isFinite(value)) {
-    ring.style.setProperty("--usage-percent", "0%");
-    return;
-  }
-
-  const safeValue = Math.max(0, Math.min(100, value));
+  const safeValue = Number.isFinite(value)
+    ? Math.max(0, Math.min(100, value))
+    : 0;
 
   ring.style.setProperty(
     "--usage-percent",
@@ -97,7 +99,10 @@ function updateRing(elementId, percentage, color) {
 }
 
 function showEmpty(title, message) {
-  $("activityList").innerHTML = `
+  const list = $("activityList");
+  if (!list) return;
+
+  list.innerHTML = `
     <div class="empty-state">
       <div class="empty-icon">◷</div>
       <b>${title}</b>
@@ -109,7 +114,10 @@ function showEmpty(title, message) {
 function renderActivity() {
   const items = activeFilter === "humanizer" ? [] : reports;
 
-  $("activityList").innerHTML = "";
+  const list = $("activityList");
+  if (!list) return;
+
+  list.innerHTML = "";
 
   if (!items.length) {
     showEmpty(
@@ -121,10 +129,12 @@ function renderActivity() {
         : "Your completed and processing Turnitin submissions will appear here."
     );
 
-    $("activityCount").textContent =
+    setText(
+      "activityCount",
       activeFilter === "humanizer"
         ? "Humanizer workspace"
-        : "0 recent reports";
+        : "0 recent reports"
+    );
 
     return;
   }
@@ -165,11 +175,13 @@ function renderActivity() {
 
     row.append(icon, copy, status);
 
-    $("activityList").append(row);
+    list.append(row);
   });
 
-  $("activityCount").textContent =
-    `${items.length} recent report${items.length === 1 ? "" : "s"}`;
+  setText(
+    "activityCount",
+    `${items.length} recent report${items.length === 1 ? "" : "s"}`
+  );
 }
 
 // Load usage information.
@@ -187,28 +199,48 @@ async function loadUsage() {
 
     const turnitin = data.turnitin || {};
 
-    const turnitinCredits = Number(
+    const remainingCredits = Number(
       turnitin.remaining ?? data.credits ?? 0
     );
 
-    $("creditCount").textContent =
-      formatNumber(turnitinCredits);
+    const usedCredits = Number(turnitin.used ?? 0);
 
-    if (turnitin.percentage === null ||
-        turnitin.percentage === undefined) {
-      $("creditRing").textContent = "—";
-      $("turnitinUsageText").textContent =
-        "Purchase credits to track usage";
+    const purchasedCredits = Number(
+      turnitin.purchased ?? 0
+    );
+
+    // This is usage percentage since the latest purchase.
+    const usedPercentage = turnitin.usedPercentage ??
+      turnitin.percentage;
+
+    setText("creditCount", formatNumber(remainingCredits));
+
+    if (
+      usedPercentage === null ||
+      usedPercentage === undefined ||
+      purchasedCredits <= 0
+    ) {
+      setText("creditRing", "—");
+
+      setText(
+        "turnitinUsageText",
+        "Purchase credits to track usage"
+      );
 
       updateRing("turnitinRing", 0, "#38bdf8");
+
     } else {
-      const percentage = Number(turnitin.percentage);
+      const percentage = Math.max(
+        0,
+        Math.min(100, Number(usedPercentage))
+      );
 
-      $("creditRing").textContent =
-        `${percentage}%`;
+      setText("creditRing", `${percentage}%`);
 
-      $("turnitinUsageText").textContent =
-        `${formatNumber(turnitin.used)} used of ${formatNumber(turnitin.purchased)} credits`;
+      setText(
+        "turnitinUsageText",
+        `${formatNumber(usedCredits)} used of ${formatNumber(purchasedCredits)} credits`
+      );
 
       updateRing("turnitinRing", percentage, "#38bdf8");
     }
@@ -218,39 +250,56 @@ async function loadUsage() {
     const humanizer = data.humanizer || {};
 
     const remainingWords = Number(
-      humanizer.remainingWords || 0
+      humanizer.remainingWords ?? 0
     );
 
     const usedWords = Number(
-      humanizer.usedWords || 0
+      humanizer.usedWords ?? 0
     );
 
     const purchasedWords = Number(
-      humanizer.purchasedWords || 0
+      humanizer.purchasedWords ?? 0
     );
 
-    $("humanizerWordsRemaining").textContent =
-      formatNumber(remainingWords);
+    // Humanizer ring shows remaining word percentage.
+    const remainingPercentage =
+      humanizer.remainingPercentage ??
+      humanizer.percentage;
+
+    setText(
+      "humanizerWordsRemaining",
+      formatNumber(remainingWords)
+    );
 
     if (
-      humanizer.percentage === null ||
-      humanizer.percentage === undefined
+      remainingPercentage === null ||
+      remainingPercentage === undefined ||
+      purchasedWords <= 0
     ) {
-      $("humanizerPercentage").textContent = "—";
+      setText("humanizerPercentage", "—");
 
-      $("humanizerUsageText").textContent =
-        "Purchase a package to track usage";
+      setText(
+        "humanizerUsageText",
+        "Purchase a package to track usage"
+      );
 
       updateRing("humanizerRing", 0, "#a78bfa");
 
     } else {
-      const percentage = Number(humanizer.percentage);
+      const percentage = Math.max(
+        0,
+        Math.min(100, Number(remainingPercentage))
+      );
 
-      $("humanizerPercentage").textContent =
-        `${percentage}%`;
+      setText(
+        "humanizerPercentage",
+        `${percentage}%`
+      );
 
-      $("humanizerUsageText").textContent =
-        `${formatNumber(usedWords)} used of ${formatNumber(purchasedWords)} words`;
+      setText(
+        "humanizerUsageText",
+        `${formatNumber(usedWords)} used of ${formatNumber(purchasedWords)} words`
+      );
 
       updateRing("humanizerRing", percentage, "#a78bfa");
     }
@@ -258,14 +307,14 @@ async function loadUsage() {
   } catch (error) {
     console.warn("Could not load usage:", error);
 
-    $("creditCount").textContent = "—";
-    $("creditRing").textContent = "—";
+    setText("creditCount", "—");
+    setText("creditRing", "—");
 
-    $("humanizerWordsRemaining").textContent = "—";
-    $("humanizerPercentage").textContent = "—";
+    setText("humanizerWordsRemaining", "—");
+    setText("humanizerPercentage", "—");
 
-    $("turnitinUsageText").textContent = "Usage unavailable";
-    $("humanizerUsageText").textContent = "Usage unavailable";
+    setText("turnitinUsageText", "Usage unavailable");
+    setText("humanizerUsageText", "Usage unavailable");
   }
 }
 
@@ -300,8 +349,7 @@ async function loadReports() {
       "Please open Turnitin Reports to view your report history."
     );
 
-    $("activityCount").textContent =
-      "Could not load reports";
+    setText("activityCount", "Could not load reports");
   }
 }
 
@@ -328,14 +376,18 @@ document.querySelectorAll(".tab").forEach(button => {
 });
 
 // Logout.
-$("logoutBtn").addEventListener("click", async () => {
-  try {
-    await signOut(auth);
-    window.location.href = "/login.html";
-  } catch (error) {
-    console.error("Logout failed:", error);
-  }
-});
+const logoutButton = $("logoutBtn");
+
+if (logoutButton) {
+  logoutButton.addEventListener("click", async () => {
+    try {
+      await signOut(auth);
+      window.location.href = "/login.html";
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  });
+}
 
 // Authentication.
 onAuthStateChanged(auth, async user => {
@@ -348,8 +400,10 @@ onAuthStateChanged(auth, async user => {
     ? user.displayName.split(" ")[0]
     : "";
 
-  $("userName").textContent =
-    displayName ? `, ${displayName}` : "";
+  setText(
+    "userName",
+    displayName ? `, ${displayName}` : ""
+  );
 
   await loadDashboard();
 });
