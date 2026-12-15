@@ -15,7 +15,7 @@ const PLAGIARISM_PACKAGES = {
   "50 Bundle Checks": 50
 };
 
-// Safely find a positive integer quantity from possible payload fields.
+// Safely find a positive integer quantity.
 function getPurchaseQuantity(data) {
   const variant = data?.product_variants?.[0];
 
@@ -78,10 +78,7 @@ router.post("/sell", async (req, res) => {
 
     const paymentId = data?.id;
 
-    if (
-      paymentId == null ||
-      String(paymentId).trim() === ""
-    ) {
+    if (paymentId == null || String(paymentId).trim() === "") {
       return res.status(400).json({
         success: false,
         error: "Missing payment/order ID"
@@ -95,10 +92,7 @@ router.post("/sell", async (req, res) => {
       data?.status?.status ??
       data?.status;
 
-    if (
-      status &&
-      String(status).toUpperCase() !== "COMPLETED"
-    ) {
+    if (status && String(status).toUpperCase() !== "COMPLETED") {
       return res.status(200).json({
         success: true,
         message: "Payment not completed"
@@ -120,10 +114,6 @@ router.post("/sell", async (req, res) => {
       });
     }
 
-    console.log("Payment ID:", paymentKey);
-    console.log("Customer:", email);
-    console.log("Product:", productTitle);
-
     // ================= DETERMINE CREDITS =================
 
     let creditType;
@@ -134,9 +124,8 @@ router.post("/sell", async (req, res) => {
       credits = getPurchaseQuantity(data);
 
       if (credits === null) {
-        // Temporary diagnostic: inspect this in Render logs.
         console.error(
-          "Could not determine humanizer quantity. Payload:",
+          "Could not determine humanizer quantity:",
           JSON.stringify(data, null, 2)
         );
 
@@ -159,8 +148,11 @@ router.post("/sell", async (req, res) => {
       });
     }
 
+    console.log("Payment ID:", paymentKey);
+    console.log("Customer:", email);
+    console.log("Product:", productTitle);
     console.log("Credit type:", creditType);
-    console.log("Credits to grant:", credits);
+    console.log("Credits:", credits);
 
     // ================= FIND USER =================
 
@@ -169,7 +161,7 @@ router.post("/sell", async (req, res) => {
     if (!user) {
       return res.status(404).json({
         success: false,
-        error: "User account not found for this purchase"
+        error: "User account not found"
       });
     }
 
@@ -196,26 +188,18 @@ router.post("/sell", async (req, res) => {
       });
 
       if (!payment) {
-        throw new Error(
-          "Duplicate payment record could not be retrieved"
-        );
+        throw new Error("Duplicate payment record not found");
       }
 
-      // Never let a payment ID be reused for different details.
       if (
         payment.email !== email ||
         payment.productTitle !== productTitle ||
         Number(payment.credits) !== credits ||
         payment.creditType !== creditType
       ) {
-        console.error(
-          "Payment details mismatch:",
-          paymentKey
-        );
-
         return res.status(409).json({
           success: false,
-          error: "Payment details do not match existing record"
+          error: "Payment details mismatch"
         });
       }
 
@@ -229,7 +213,6 @@ router.post("/sell", async (req, res) => {
 
     // ================= CLAIM PAYMENT =================
 
-    // Only one webhook request can claim a pending payment.
     const claimedPayment =
       await ProcessedPayment.findOneAndUpdate(
         {
@@ -241,9 +224,7 @@ router.post("/sell", async (req, res) => {
             creditStatus: "processing"
           }
         },
-        {
-          new: true
-        }
+        { new: true }
       );
 
     if (!claimedPayment) {
@@ -261,23 +242,48 @@ router.post("/sell", async (req, res) => {
 
       return res.status(409).json({
         success: false,
-        message:
-          "Payment is processing or requires reconciliation"
+        message: "Payment is processing or requires reconciliation"
       });
     }
 
     processingClaimed = true;
 
-    // ================= GRANT CREDITS =================
+    // ================= SAVE PRE-PURCHASE BALANCE =================
 
-    const incrementField =
+    const balanceField =
       creditType === "humanizer"
         ? "humanizerCredits"
         : "credits";
 
+    const balanceBeforePurchase = Number(
+      user[balanceField] || 0
+    );
+
+    const snapshotSaved =
+      await ProcessedPayment.updateOne(
+        {
+          paymentId: paymentKey,
+          creditStatus: "processing",
+          balanceBeforePurchase: null
+        },
+        {
+          $set: {
+            balanceBeforePurchase
+          }
+        }
+      );
+
+    if (snapshotSaved.modifiedCount !== 1) {
+      throw new Error(
+        "Could not save pre-purchase balance snapshot"
+      );
+    }
+
+    // ================= GRANT CREDITS =================
+
     const update = {
       $inc: {
-        [incrementField]: credits
+        [balanceField]: credits
       }
     };
 
@@ -316,20 +322,18 @@ router.post("/sell", async (req, res) => {
       );
 
     if (completedPayment.modifiedCount !== 1) {
-      // Do not automatically credit again: the balance may
-      // already have changed. Investigate this payment.
       throw new Error(
-        "Balance updated but payment completion was not saved; reconciliation required"
+        "Balance updated but payment completion failed; reconciliation required"
       );
     }
 
     processingClaimed = false;
 
-    const newBalance = updatedUser[incrementField];
+    const newBalance = updatedUser[balanceField];
 
-    console.log(
-      `Purchase successful: ${email} | +${credits} ${creditType} credits`
-    );
+    console.log("Purchase successful:", paymentKey);
+    console.log("Balance before purchase:", balanceBeforePurchase);
+    console.log("Credits added:", credits);
     console.log("New balance:", newBalance);
 
     return res.status(200).json({
@@ -337,13 +341,13 @@ router.post("/sell", async (req, res) => {
       message: "Purchase processed successfully",
       creditType,
       creditsAdded: credits,
+      balanceBeforePurchase,
       newBalance
     });
+
   } catch (error) {
     console.error("Sell.app webhook error:", error);
 
-    // Do not automatically reset a claimed payment to pending:
-    // the balance update may already have succeeded.
     if (paymentKey && processingClaimed) {
       try {
         await ProcessedPayment.updateOne(
