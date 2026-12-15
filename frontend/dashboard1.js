@@ -1,3 +1,4 @@
+
 import {
   initializeApp,
   getApps
@@ -35,6 +36,10 @@ let activeFilter = "all";
 
 const TURNITIN_COLOR = "#34d399";
 const HUMANIZER_COLOR = "#a78bfa";
+
+// =========================================
+// GENERAL HELPERS
+// =========================================
 
 function dateLabel(value) {
   if (!value) return "Date unavailable";
@@ -88,14 +93,14 @@ async function authFetch(url) {
   });
 }
 
-/* =========================================
-   PROFILE: EMAIL, AVATAR AND DROPDOWN
-========================================= */
+// =========================================
+// PROFILE: AVATAR, EMAIL AND DROPDOWN
+// =========================================
 
 function setProfile(user) {
   const email = user.email || "No email available";
 
-  // Always use the first character of the login email.
+  // Use the first letter of the login email.
   const firstLetter = user.email
     ? user.email.trim().charAt(0).toUpperCase()
     : "U";
@@ -104,6 +109,7 @@ function setProfile(user) {
   setText("dropdownAvatar", firstLetter);
   setText("profileEmail", email);
 
+  // Welcome message uses display name when available.
   const displayName = user.displayName
     ? user.displayName.trim().split(/\s+/)[0]
     : "";
@@ -119,45 +125,61 @@ function closeProfileDropdown() {
   const trigger = $("profileTrigger");
 
   if (dropdown) dropdown.hidden = true;
-  if (trigger) trigger.setAttribute("aria-expanded", "false");
+
+  if (trigger) {
+    trigger.setAttribute("aria-expanded", "false");
+  }
 }
 
 function setupProfileDropdown() {
   const trigger = $("profileTrigger");
   const dropdown = $("profileDropdown");
   const wrapper = $("navProfile");
-
-  if (!trigger || !dropdown || !wrapper) return;
-
-  trigger.addEventListener("click", event => {
-    event.stopPropagation();
-
-    const isOpen = !dropdown.hidden;
-
-    dropdown.hidden = isOpen;
-    trigger.setAttribute("aria-expanded", String(!isOpen));
-  });
-
-  dropdown.addEventListener("click", event => {
-    event.stopPropagation();
-  });
-
-  document.addEventListener("click", event => {
-    if (!wrapper.contains(event.target)) {
-      closeProfileDropdown();
-    }
-  });
-
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-      closeProfileDropdown();
-    }
-  });
-
   const logoutButton = $("profileLogout");
 
+  if (trigger && dropdown && wrapper) {
+
+    // Open / close dropdown.
+    trigger.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+
+      const isOpen = !dropdown.hidden;
+
+      dropdown.hidden = isOpen;
+
+      trigger.setAttribute(
+        "aria-expanded",
+        String(!isOpen)
+      );
+    });
+
+    // Clicking inside dropdown should not close it.
+    dropdown.addEventListener("click", event => {
+      event.stopPropagation();
+    });
+
+    // Close when clicking outside.
+    document.addEventListener("click", event => {
+      if (!wrapper.contains(event.target)) {
+        closeProfileDropdown();
+      }
+    });
+
+    // Close with Escape key.
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        closeProfileDropdown();
+      }
+    });
+  }
+
+  // Sign out.
   if (logoutButton) {
-    logoutButton.addEventListener("click", async () => {
+    logoutButton.addEventListener("click", async event => {
+      event.preventDefault();
+      event.stopPropagation();
+
       try {
         await signOut(auth);
         window.location.href = "/login.html";
@@ -169,9 +191,9 @@ function setupProfileDropdown() {
   }
 }
 
-/* =========================================
-   CIRCULAR USAGE RING
-========================================= */
+// =========================================
+// CIRCULAR USAGE RING
+// =========================================
 
 function updateRing(elementId, percentage, color) {
   const ring = $(elementId);
@@ -195,9 +217,9 @@ function updateRing(elementId, percentage, color) {
   );
 }
 
-/* =========================================
-   ACTIVITY
-========================================= */
+// =========================================
+// ACTIVITY
+// =========================================
 
 function showEmpty(title, message) {
   const list = $("activityList");
@@ -213,7 +235,10 @@ function showEmpty(title, message) {
 }
 
 function renderActivity() {
-  const items = reports;
+  const items = activeFilter === "humanizer"
+    ? []
+    : reports;
+
   const list = $("activityList");
 
   if (!list) return;
@@ -225,6 +250,7 @@ function renderActivity() {
       activeFilter === "humanizer"
         ? "Humanizer activity"
         : "No activity yet",
+
       activeFilter === "humanizer"
         ? "Open Humanizer to start working with text."
         : "Your completed and processing Turnitin submissions will appear here."
@@ -254,6 +280,7 @@ function renderActivity() {
     copy.className = "activity-copy";
 
     const name = document.createElement("b");
+
     name.textContent =
       report.filename ||
       report.originalName ||
@@ -275,6 +302,7 @@ function renderActivity() {
     status.textContent = report.status || "Submitted";
 
     row.append(icon, copy, status);
+
     list.append(row);
   });
 
@@ -284,16 +312,18 @@ function renderActivity() {
   );
 }
 
-/* =========================================
-   LOAD TURNITIN AND HUMANIZER USAGE
-========================================= */
+// =========================================
+// LOAD TURNITIN AND HUMANIZER USAGE
+// =========================================
 
 async function loadUsage() {
   try {
     const response = await authFetch("/api/user/status");
 
     if (!response.ok) {
-      throw new Error(`Usage request failed (${response.status})`);
+      throw new Error(
+        `Usage request failed (${response.status})`
+      );
     }
 
     const data = await response.json();
@@ -315,24 +345,35 @@ async function loadUsage() {
     const usedPercentage =
       turnitin.usedPercentage ?? turnitin.percentage;
 
-    setText("creditCount", formatNumber(remainingCredits));
+    setText(
+      "creditCount",
+      formatNumber(remainingCredits)
+    );
 
     if (purchasedCredits <= 0) {
-      // No purchase: show 0%, not a dash.
+      // No purchase: display 0%.
       setText("creditRing", "0%");
+
       setText(
         "turnitinUsageText",
         "Purchase credits to track usage"
       );
 
-      updateRing("turnitinRing", 0, TURNITIN_COLOR);
+      updateRing(
+        "turnitinRing",
+        0,
+        TURNITIN_COLOR
+      );
 
     } else {
       const percentage = Number.isFinite(Number(usedPercentage))
         ? Math.max(0, Math.min(100, Number(usedPercentage)))
         : 0;
 
-      setText("creditRing", formatPercentage(percentage));
+      setText(
+        "creditRing",
+        formatPercentage(percentage)
+      );
 
       setText(
         "turnitinUsageText",
@@ -372,7 +413,7 @@ async function loadUsage() {
     );
 
     if (purchasedWords <= 0) {
-      // No purchase: show 0%, not a dash.
+      // No purchase: display 0%.
       setText("humanizerPercentage", "0%");
 
       setText(
@@ -413,20 +454,37 @@ async function loadUsage() {
 
     setText("creditCount", "0");
     setText("creditRing", "0%");
+
     setText("humanizerWordsRemaining", "0");
     setText("humanizerPercentage", "0%");
 
-    setText("turnitinUsageText", "Usage unavailable");
-    setText("humanizerUsageText", "Usage unavailable");
+    setText(
+      "turnitinUsageText",
+      "Usage unavailable"
+    );
 
-    updateRing("turnitinRing", 0, TURNITIN_COLOR);
-    updateRing("humanizerRing", 0, HUMANIZER_COLOR);
+    setText(
+      "humanizerUsageText",
+      "Usage unavailable"
+    );
+
+    updateRing(
+      "turnitinRing",
+      0,
+      TURNITIN_COLOR
+    );
+
+    updateRing(
+      "humanizerRing",
+      0,
+      HUMANIZER_COLOR
+    );
   }
 }
 
-/* =========================================
-   LOAD RECENT REPORTS
-========================================= */
+// =========================================
+// LOAD RECENT REPORTS
+// =========================================
 
 async function loadReports() {
   try {
@@ -451,16 +509,26 @@ async function loadReports() {
     renderActivity();
 
   } catch (error) {
-    console.warn("Could not load recent reports:", error);
+    console.warn(
+      "Could not load recent reports:",
+      error
+    );
 
     showEmpty(
       "Activity unavailable",
       "Please open Turnitin Reports to view your report history."
     );
 
-    setText("activityCount", "Could not load reports");
+    setText(
+      "activityCount",
+      "Could not load reports"
+    );
   }
 }
+
+// =========================================
+// LOAD DASHBOARD
+// =========================================
 
 async function loadDashboard() {
   await Promise.all([
@@ -469,12 +537,13 @@ async function loadDashboard() {
   ]);
 }
 
-/* =========================================
-   ACTIVITY FILTERS
-========================================= */
+// =========================================
+// ACTIVITY FILTERS
+// =========================================
 
 document.querySelectorAll(".tab").forEach(button => {
   button.addEventListener("click", () => {
+
     document.querySelectorAll(".tab").forEach(tab => {
       tab.classList.remove("active");
     });
@@ -487,9 +556,9 @@ document.querySelectorAll(".tab").forEach(button => {
   });
 });
 
-/* =========================================
-   AUTHENTICATION
-========================================= */
+// =========================================
+// AUTHENTICATION
+// =========================================
 
 setupProfileDropdown();
 
@@ -499,6 +568,7 @@ onAuthStateChanged(auth, async user => {
     return;
   }
 
+  // Correct function name: setProfile, not updateProfile.
   setProfile(user);
 
   await loadDashboard();
