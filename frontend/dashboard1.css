@@ -1,50 +1,47 @@
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap');
-
-/* =====================================================
-   1. GLOBAL STYLES
-===================================================== */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
-  color-scheme: dark;
+  --bg: #08080b;
+  --panel: #111116;
+  --panel-hover: #17171f;
+  --border: rgba(255,255,255,.075);
 
-  --bg: #08090d;
-  --panel: #101116;
-  --panel2: #141720;
-  --line: rgba(255,255,255,.09);
-  --muted: #858895;
-  --text: #f4f5f8;
+  --text: #f4f4f8;
+  --muted: #92929f;
+  --muted-2: #696977;
 
   --blue: #38bdf8;
-  --purple: #9474ff;
-  --mint: #55d6b0;
+  --purple: #a78bfa;
+  --green: #4ade80;
+
+  --radius: 18px;
+  --transition: .22s ease;
 }
 
 * {
+  margin: 0;
+  padding: 0;
   box-sizing: border-box;
 }
 
-html,
-body {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  margin: 0;
-  overflow: hidden;
-
+  min-height: 100vh;
   background:
     radial-gradient(
-      ellipse at 8% 12%,
-      rgba(29,65,94,.13),
-      transparent 34%
+      ellipse at 50% -30%,
+      rgba(93,66,164,.13),
+      transparent 55%
     ),
     var(--bg);
 
   color: var(--text);
-  font-family: Inter, system-ui, sans-serif;
+  font-family: 'Inter', 'DM Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 a {
@@ -53,49 +50,47 @@ a {
 }
 
 button {
-  font-family: inherit;
+  font: inherit;
+}
+
+svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 
-/* =====================================================
-   2. HEADER
-===================================================== */
+/* ================= HEADER ================= */
 
 .topbar {
-  height: 68px;
-  padding: 0 clamp(22px, 5vw, 76px);
+  width: 100%;
+  height: 76px;
 
   display: flex;
   align-items: center;
   justify-content: space-between;
 
-  flex-shrink: 0;
+  padding: 0 6.5%;
 
-  border-bottom: 1px solid rgba(255,255,255,.055);
+  background: rgba(9,9,13,.88);
+  border-bottom: 1px solid var(--border);
 
-  position: relative;
-  top: auto;
+  position: sticky;
+  top: 0;
+  z-index: 100;
 
-  background: rgba(8,9,13,.96);
   backdrop-filter: blur(18px);
-
-  z-index: 10;
+  -webkit-backdrop-filter: blur(18px);
 }
-
-
-/* =====================================================
-   3. BRAND
-===================================================== */
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-
-  font-size: 21px;
-  font-weight: 800;
-  letter-spacing: -.8px;
-
+  gap: 5px;
   white-space: nowrap;
 }
 
@@ -103,1442 +98,1133 @@ button {
   width: 31px;
   height: 31px;
 
-  border-radius: 10px;
-
   display: grid;
   place-items: center;
 
-  background: linear-gradient(
-    145deg,
-    #31b7e9,
-    #7764ff
-  );
+  border-radius: 9px;
+
+  background: linear-gradient(135deg,#8b5cf6,#5b4bd8);
 
   color: white;
   font-size: 17px;
   font-weight: 800;
+
+  box-shadow: 0 4px 18px rgba(139,92,246,.3);
 }
 
 .brand-name {
-  color: #f5f5f7;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.9px;
 }
 
 .brand-muted {
-  color: #aeb3c1;
+  color: #858591;
+  font-size: 14px;
+  font-weight: 500;
+  margin-left: 1px;
 }
-
-
-/* =====================================================
-   4. MAIN NAVIGATION
-===================================================== */
 
 .topnav {
   display: flex;
   align-items: center;
-
-  gap: 4px;
-  padding: 7px;
-
-  border: 1px solid var(--line);
-  border-radius: 19px;
-
-  background: #0d0e13;
-
-  overflow: visible;
+  justify-content: center;
+  gap: 9px;
 }
 
 .nav-icon {
-  position: relative;
-  isolation: isolate;
-
-  flex: 0 0 49px;
-
-  width: 49px;
-  min-width: 49px;
+  width: 43px;
   height: 43px;
 
-  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
-  display: grid;
-  place-items: center;
+  position: relative;
 
-  border: 1px solid transparent;
   border-radius: 12px;
-
-  background: transparent;
-
-  color: #a5a8b2;
+  color: #858591;
 
   transition:
-    flex-basis .28s cubic-bezier(.2,.8,.2,1),
-    width .28s cubic-bezier(.2,.8,.2,1),
-    min-width .28s cubic-bezier(.2,.8,.2,1),
-    height .28s cubic-bezier(.2,.8,.2,1),
-    margin .28s ease,
-    transform .28s cubic-bezier(.2,.8,.2,1),
-    background .25s ease,
-    border-color .25s ease,
-    box-shadow .25s ease,
-    color .25s ease;
-
-  z-index: 1;
+    background var(--transition),
+    color var(--transition),
+    transform var(--transition);
 }
-
-
-/* SVG ICONS */
 
 .nav-icon svg {
-  width: 23px;
-  height: 23px;
-
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 21px;
+  height: 21px;
 }
 
-
-/* ACTIVE ICON */
-
-.nav-icon:hover,
-.nav-icon.active {
-  background: #1a1d27;
-  color: #fff;
-}
-
-.nav-icon.active {
-  border-color: rgba(255,255,255,.035);
-}
-
-
-/* TURNITIN ICON */
-
-.nav-icon.turnitin-icon {
-  color: #38bdf8;
-}
-
-.nav-icon.turnitin-icon:hover {
-  color: #35baff;
-
-  box-shadow:
-    0 6px 18px rgba(0,0,0,.34),
-    0 0 17px rgba(32,170,255,.19);
-}
-
-
-/* HUMANIZER ICON */
-
-.nav-icon.humanizer-icon {
-  color: #b18aff;
-}
-
-.nav-icon.humanizer-icon:hover {
-  box-shadow:
-    0 6px 18px rgba(0,0,0,.34),
-    0 0 17px rgba(152,116,255,.2);
-}
-
-
-/* =====================================================
-   5. PURPLE HUMANIZER ORB
-===================================================== */
-
-.humanizer-orb {
-  width: 42px;
-  height: 42px;
-
-  object-fit: contain;
-  display: block;
-
-  filter: drop-shadow(
-    0 0 7px rgba(133,64,255,.35)
-  );
-
-  transition: transform .25s ease;
-}
-
-.humanizer-icon:hover .humanizer-orb {
-  transform: scale(1.12);
-}
-
-
-/* Humanizer usage card */
-
-.humanizer-card-orb {
-  width: 49px;
-  height: 49px;
-
-  object-fit: contain;
-  display: block;
-}
-
-
-/* Small Humanizer service icon */
-
-.humanizer-small-orb {
-  width: 27px;
-  height: 27px;
-
-  object-fit: contain;
-  display: block;
-}
-
-
-/* Humanizer tab icon */
-
-.tab-humanizer-orb {
-  width: 23px;
-  height: 23px;
-
-  object-fit: contain;
-  display: block;
-}
-
-
-/* =====================================================
-   6. NAVIGATION HOVER EXPANSION
-===================================================== */
-
-.topnav .nav-icon:hover {
-  flex-basis: 57px;
-
-  width: 57px;
-  min-width: 57px;
-  height: 51px;
-
-  margin: -4px;
-
-  border-color: rgba(255,255,255,.12);
-  border-radius: 15px;
-
-  background: #20232e;
-  color: #fff;
-
-  box-shadow:
-    0 6px 18px rgba(0,0,0,.34),
-    0 0 13px rgba(255,255,255,.045);
-
+.nav-icon:hover {
+  background: rgba(255,255,255,.07);
+  color: white;
   transform: translateY(-2px);
-
-  z-index: 5;
 }
 
+.nav-icon.active {
+  color: white;
+  background: rgba(139,92,246,.16);
+  box-shadow: inset 0 0 0 1px rgba(167,139,250,.12);
+}
 
-/* =====================================================
-   7. NAVIGATION TOOLTIPS
-===================================================== */
+.turnitin-icon:hover {
+  color: var(--blue);
+}
 
-.topnav .nav-icon[title]::after {
-  content: attr(title);
+.humanizer-icon:hover {
+  background: rgba(167,139,250,.12);
+}
 
+.nav-tooltip {
   position: absolute;
-
+  top: 52px;
   left: 50%;
-  bottom: calc(100% + 12px);
 
-  transform: translate(-50%, 6px);
+  transform: translate(-50%, -5px);
 
   padding: 7px 11px;
 
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--border);
   border-radius: 7px;
 
-  background: #20212a;
-  color: #f2f2f7;
+  background: #1a1a22;
+  color: white;
 
-  font: 11px Inter, sans-serif;
-  letter-spacing: .1px;
-
+  font-size: 11px;
   white-space: nowrap;
 
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
 
-  box-shadow: 0 8px 22px rgba(0,0,0,.35);
-
-  transition:
-    opacity .18s ease,
-    transform .18s ease,
-    visibility .18s ease;
-
-  z-index: 20;
+  transition: .2s ease;
 }
 
-.topnav .nav-icon:hover::after {
+.nav-icon:hover .nav-tooltip {
   opacity: 1;
   visibility: visible;
-
   transform: translate(-50%, 0);
 }
-
-.topnav .nav-icon[title]::before {
-  content: "";
-
-  position: absolute;
-
-  left: 50%;
-  bottom: calc(100% + 6px);
-
-  transform: translate(-50%, 4px);
-
-  border: 6px solid transparent;
-  border-top-color: #20212a;
-
-  opacity: 0;
-  visibility: hidden;
-
-  transition:
-    opacity .18s ease,
-    transform .18s ease,
-    visibility .18s ease;
-
-  z-index: 20;
-}
-
-.topnav .nav-icon:hover::before {
-  opacity: 1;
-  visibility: visible;
-
-  transform: translate(-50%, 0);
-}
-
-
-/* =====================================================
-   8. RIGHT HEADER ACTIONS
-===================================================== */
 
 .top-actions {
   display: flex;
-  gap: 12px;
   align-items: center;
+  gap: 12px;
 }
 
 .small-action,
 .avatar {
-  height: 42px;
-  min-width: 42px;
-
-  border: 1px solid var(--line);
-  border-radius: 13px;
-
-  background: #11131a;
-  color: #dce0ea;
+  width: 39px;
+  height: 39px;
 
   display: grid;
   place-items: center;
 
-  font-size: 18px;
-}
+  border: 1px solid var(--border);
+  border-radius: 11px;
 
-.avatar {
+  background: rgba(255,255,255,.035);
+  color: #a0a0ad;
+
   cursor: pointer;
-}
-
-.small-action svg,
-.avatar svg {
-  width: 21px;
-  height: 21px;
-
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  transition: var(--transition);
 }
 
 .small-action:hover,
 .avatar:hover {
-  background: #1a1c25;
-  color: #fff;
+  color: white;
+  background: rgba(255,255,255,.1);
+  border-color: rgba(255,255,255,.15);
+}
+
+.small-action svg,
+.avatar svg {
+  width: 19px;
+  height: 19px;
 }
 
 
-/* =====================================================
-   9. MAIN PAGE LAYOUT
-===================================================== */
+/* ================= HUMANIZER ICON ANIMATION ================= */
+
+.humanizer-orb {
+  width: 27px;
+  height: 27px;
+  object-fit: contain;
+
+  animation: orbDance 2.8s ease-in-out infinite;
+  transform-origin: center;
+
+  filter: drop-shadow(0 0 9px rgba(167,139,250,.4));
+  will-change: transform;
+}
+
+.humanizer-icon:hover .humanizer-orb {
+  animation-duration: .8s;
+}
+
+.humanizer-small-orb {
+  width: 21px;
+  height: 21px;
+  object-fit: contain;
+
+  animation: orbDance 3s ease-in-out infinite;
+}
+
+.humanizer-card-orb {
+  width: 33px;
+  height: 33px;
+  object-fit: contain;
+
+  animation: orbDance 3s ease-in-out infinite;
+}
+
+.tab-humanizer-orb {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+
+  animation: orbDance 3s ease-in-out infinite;
+}
+
+@keyframes orbDance {
+  0%, 100% {
+    transform: translateY(0) rotate(-8deg) scale(1);
+  }
+
+  25% {
+    transform: translateY(-4px) rotate(8deg) scale(1.08);
+  }
+
+  50% {
+    transform: translateY(0) rotate(0deg) scale(.96);
+  }
+
+  75% {
+    transform: translateY(-3px) rotate(-8deg) scale(1.06);
+  }
+}
+
+
+/* ================= MAIN PAGE ================= */
 
 .page {
-  height: calc(100vh - 68px);
-  max-height: calc(100vh - 68px);
-
-  max-width: 1450px;
+  width: min(1180px, 87%);
   margin: 0 auto;
 
-  display: flex;
-  flex-direction: column;
-
-  overflow: hidden;
-
-  padding:
-    20px
-    clamp(22px, 5vw, 76px)
-    22px;
+  padding: 49px 0 30px;
 }
 
-
-/* =====================================================
-   10. EYEBROW
-===================================================== */
-
 .eyebrow {
-  font: 11px 'DM Mono', monospace;
-
-  letter-spacing: 4px;
-  color: #9296a2;
-
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
+
+  margin-bottom: 15px;
+
+  color: #a5a5b2;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
 }
 
 .eyebrow span {
-  height: 15px;
-  width: 3px;
+  width: 7px;
+  height: 7px;
 
-  background: #54c8f2;
-  border-radius: 4px;
+  border-radius: 50%;
+
+  background: #a78bfa;
+  box-shadow: 0 0 11px rgba(167,139,250,.7);
 }
-
-
-/* =====================================================
-   11. WELCOME SECTION
-===================================================== */
 
 .welcome-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: flex-end;
+  gap: 25px;
 
-  gap: 24px;
-
-  margin: 8px 0 15px;
-
-  flex-shrink: 0;
+  margin-bottom: 34px;
 }
 
 .welcome-row h1 {
-  margin: 0;
-
-  font-size: clamp(28px, 2.4vw, 36px);
-
-  letter-spacing: -1.25px;
-  font-weight: 750;
+  font-size: clamp(25px,3vw,34px);
+  font-weight: 700;
+  letter-spacing: -1.4px;
 }
 
-.welcome-row h1 span {
-  white-space: pre;
+#userName {
+  color: var(--purple);
 }
 
 .subheading {
+  margin-top: 9px;
+
   color: var(--muted);
-
-  margin: 9px 0 0;
-
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .upgrade-link {
-  border: 1px solid rgba(85,214,176,.25);
-
-  background: rgba(85,214,176,.07);
-  color: #8ce4c9;
-
-  border-radius: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 
   padding: 11px 16px;
 
+  background: rgba(139,92,246,.12);
+  border: 1px solid rgba(167,139,250,.22);
+  border-radius: 10px;
+
+  color: #c4b5fd;
   font-size: 12px;
   font-weight: 600;
 
   white-space: nowrap;
+  transition: var(--transition);
+}
 
-  transition: .2s ease;
+.upgrade-link span {
+  font-size: 17px;
 }
 
 .upgrade-link:hover {
-  background: rgba(85,214,176,.14);
-  border-color: rgba(85,214,176,.5);
-
+  background: rgba(139,92,246,.22);
+  border-color: rgba(167,139,250,.4);
   transform: translateY(-2px);
 }
 
 
-/* =====================================================
-   12. OVERVIEW GRID
-===================================================== */
+/* ================= DASHBOARD GRID ================= */
 
 .overview-grid {
-  flex: 1 1 auto;
-
-  min-height: 0;
-  max-height: 590px;
-
-  height: auto;
-
   display: grid;
-
-  grid-template-columns:
-    minmax(340px,.72fr)
-    minmax(0,1.55fr);
-
-  gap: 22px;
+  grid-template-columns: minmax(0,.92fr) minmax(0,1.08fr);
+  gap: 21px;
   align-items: stretch;
 }
 
-
-/* =====================================================
-   13. PANELS
-===================================================== */
-
 .panel {
-  border: 1px solid var(--line);
-
   background: linear-gradient(
-    150deg,
-    rgba(19,20,27,.96),
-    rgba(12,13,18,.98)
+    145deg,
+    rgba(23,23,31,.96),
+    rgba(15,15,21,.98)
   );
 
-  border-radius: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 
+  box-shadow: 0 15px 45px rgba(0,0,0,.15);
+}
+
+.usage-panel,
+.activity-panel {
+  padding: 25px;
   min-width: 0;
 }
 
-.usage-panel {
-  padding: 24px;
-
-  height: 100%;
-  min-height: 0;
-
-  overflow-y: auto;
-  overflow-x: hidden;
-
-  scrollbar-width: auto;
-  scrollbar-color: #a5a5a5 #f1f1f1;
-}
-
-.activity-panel {
-  padding: 24px 26px;
-
-  display: flex;
-  flex-direction: column;
-
-  height: 100%;
-  min-height: 0;
-
-  overflow: hidden;
-}
-
-
-/* Usage panel scrollbar */
-
-.usage-panel::-webkit-scrollbar {
-  width: 15px;
-}
-
-.usage-panel::-webkit-scrollbar-track {
-  background: #f1f1f1;
-}
-
-.usage-panel::-webkit-scrollbar-thumb {
-  background: #a5a5a5;
-
-  border: 2px solid #f1f1f1;
-  border-radius: 2px;
-}
-
-.usage-panel::-webkit-scrollbar-thumb:hover {
-  background: #858585;
-}
-
-
-/* =====================================================
-   14. SECTION HEADINGS
-===================================================== */
-
 .section-heading {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-
+  justify-content: space-between;
   gap: 12px;
 
-  padding-bottom: 20px;
-
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 23px;
 }
 
 .section-heading h2 {
-  margin: 0;
-
-  font-size: 19px;
-  letter-spacing: -.5px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.4px;
 }
 
 .section-heading p {
   color: var(--muted);
-
-  font-size: 12px;
-  margin: 6px 0 0;
-}
-
-.activity-heading {
-  border: 0;
-  padding-bottom: 23px;
-}
-
-
-/* =====================================================
-   15. NEED MORE USAGE BUTTON
-===================================================== */
-
-.text-link {
   font-size: 11px;
-
-  color: #83dec5;
-
-  border: 1px solid rgba(85,214,176,.2);
-  border-radius: 20px;
-
-  padding: 9px 11px;
-
-  white-space: nowrap;
-}
-
-.text-link.usage-cta {
-  display: inline-flex;
-
-  align-items: center;
-  justify-content: center;
-
-  gap: 8px;
-
-  padding: 10px 13px;
-
-  border: 1px solid rgba(85,214,176,.28);
-  border-radius: 22px;
-
-  background: rgba(85,214,176,.07);
-  color: #8ce4c9;
-
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-
-  transition:
-    background .2s ease,
-    border-color .2s ease,
-    transform .2s ease;
-}
-
-.text-link.usage-cta svg {
-  width: 15px;
-  height: 15px;
-
-  fill: none;
-  stroke: currentColor;
-
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-
-  flex: 0 0 15px;
-}
-
-.text-link.usage-cta:hover {
-  background: rgba(85,214,176,.13);
-
-  border-color: rgba(85,214,176,.48);
-
-  transform: translateY(-1px);
+  margin-top: 6px;
+  line-height: 1.5;
 }
 
 
-/* =====================================================
-   16. USAGE CARDS
-===================================================== */
+/* ================= USAGE CARDS ================= */
 
 .usage-card {
+  min-height: 111px;
+
   display: flex;
   align-items: center;
+  gap: 17px;
 
-  gap: 15px;
+  padding: 16px;
 
-  padding: 18px 14px;
-  margin-top: 14px;
+  margin-bottom: 12px;
 
-  border: 1px solid var(--line);
-  border-radius: 16px;
-
-  background: rgba(255,255,255,.018);
+  background: rgba(255,255,255,.025);
+  border: 1px solid rgba(255,255,255,.055);
+  border-radius: 14px;
 
   transition:
-    transform .24s ease,
-    border-color .24s ease,
-    background .24s ease,
-    box-shadow .24s ease;
+    background var(--transition),
+    border-color var(--transition),
+    transform var(--transition);
 }
 
 .usage-card:hover {
-  border-color: rgba(87,178,240,.35);
-
-  background: rgba(72,142,201,.055);
-
-  transform: translateY(-3px);
-
-  box-shadow: 0 9px 22px rgba(0,0,0,.2);
+  background: rgba(255,255,255,.055);
+  border-color: rgba(255,255,255,.13);
+  transform: translateY(-2px);
 }
 
-
-/* =====================================================
-   17. CREDIT RINGS
-===================================================== */
-
 .ring {
-  width: 66px;
-  height: 66px;
+  --usage-percent: 0%;
+  --usage-color: #38bdf8;
 
-  flex: 0 0 66px;
+  width: 76px;
+  height: 76px;
+  min-width: 76px;
 
-  border: 5px solid #242630;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
   border-radius: 50%;
+
+  background:
+    radial-gradient(
+      circle,
+      #11131a 62%,
+      transparent 64%
+    ),
+    conic-gradient(
+      var(--usage-color) var(--usage-percent),
+      #292e40 0
+    );
+
+  position: relative;
+  border: none;
+
+  transition: background .4s ease;
+}
+
+.ring span {
+  position: relative;
+  z-index: 1;
+
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -.3px;
+}
+
+.purple-ring {
+  --usage-color: #a78bfa;
+}
+
+.usage-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.service-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  margin-bottom: 8px;
+
+  color: #f3f3f8;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.service-symbol {
+  width: 27px;
+  height: 27px;
+  min-width: 27px;
 
   display: grid;
   place-items: center;
 
-  font: 500 13px 'DM Mono', monospace;
-
-  color: #fff;
-}
-
-.purple-ring {
-  border-color: #302744;
-  color: #b49aff;
-
-  font-size: 21px;
-}
-
-
-/* =====================================================
-   18. SERVICE INFORMATION
-===================================================== */
-
-.usage-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.service-title {
-  font-size: 16px;
-  font-weight: 650;
-
-  display: flex;
-  align-items: center;
-
-  gap: 9px;
-}
-
-.usage-info p {
-  font-size: 12px;
-  color: #c8cbd4;
-
-  margin: 7px 0 3px;
-}
-
-.usage-info small,
-.service-link small {
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.card-arrow {
-  color: #8c91a0;
-  font-size: 18px;
-}
-
-
-/* =====================================================
-   19. SERVICE SYMBOLS
-===================================================== */
-
-.service-symbol {
-  width: 25px;
-  height: 25px;
-
-  display: inline-grid;
-  place-items: center;
-
   border-radius: 8px;
-
-  font-size: 17px;
-  font-weight: 700;
-
-  flex-shrink: 0;
 }
 
 .service-symbol svg {
-  width: 17px;
-  height: 17px;
-
-  fill: none;
-  stroke: currentColor;
-
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 16px;
+  height: 16px;
 }
 
-.blue {
+.service-symbol.blue {
   color: var(--blue);
   background: rgba(56,189,248,.1);
 }
 
-.purple {
-  color: #b49aff;
-  background: rgba(148,116,255,.12);
+.service-symbol.purple {
+  color: var(--purple);
+  background: rgba(167,139,250,.1);
+}
+
+.usage-info p {
+  color: #a8a8b5;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.usage-info p strong {
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.usage-info small {
+  display: block;
+
+  margin-top: 6px;
+
+  color: #777784;
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.card-arrow {
+  color: #777784;
+  font-size: 17px;
+
+  transition: var(--transition);
+}
+
+.usage-card:hover .card-arrow {
+  color: white;
+  transform: translate(2px,-2px);
 }
 
 
-/* =====================================================
-   20. SERVICES SECTION
-===================================================== */
+/* ================= SERVICES ================= */
 
 .services-label {
-  font: 10px 'DM Mono', monospace;
+  margin: 27px 0 12px;
 
-  letter-spacing: 3px;
-  color: #717684;
-
-  margin: 24px 0 12px;
-  padding-top: 20px;
-
-  border-top: 1px solid var(--line);
+  color: #737380;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.7px;
 }
 
 .service-link {
   display: flex;
   align-items: center;
+  gap: 12px;
 
-  gap: 11px;
+  padding: 12px 10px;
+  margin: 0 -5px;
 
-  border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 10px;
 
-  padding: 12px;
-  margin-top: 9px;
-
-  transition:
-    transform .24s ease,
-    border-color .24s ease,
-    background .24s ease,
-    box-shadow .24s ease;
+  transition: var(--transition);
 }
 
 .service-link:hover {
-  border-color: rgba(87,178,240,.35);
-
-  background: rgba(72,142,201,.055);
-
-  transform: translateY(-3px);
-
-  box-shadow: 0 9px 22px rgba(0,0,0,.2);
+  background: rgba(255,255,255,.045);
 }
 
-.service-link > span:nth-child(2) {
+.service-copy {
   display: flex;
   flex-direction: column;
+  gap: 5px;
 
-  gap: 4px;
   flex: 1;
+  min-width: 0;
 }
 
-.service-link b {
+.service-copy b {
+  color: #e8e8ef;
   font-size: 12px;
   font-weight: 600;
 }
 
+.service-copy small {
+  color: #81818e;
+  font-size: 10px;
+}
+
 .external {
-  color: #7c8290;
+  color: #858592;
+  font-size: 16px;
+  transition: var(--transition);
+}
+
+.service-link:hover .external {
+  color: white;
+  transform: translate(2px,-2px);
 }
 
 
-/* =====================================================
-   21. ACTIVITY PANEL
-===================================================== */
+/* ================= USAGE CTA ================= */
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  color: #b9a6ff;
+  font-size: 10px;
+  font-weight: 600;
+
+  transition: var(--transition);
+}
+
+.text-link svg {
+  width: 17px;
+  height: 17px;
+}
+
+.text-link:hover {
+  color: white;
+}
+
+
+/* ================= ACTIVITY PANEL ================= */
+
+.activity-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.activity-heading {
+  margin-bottom: 22px;
+}
 
 .outline-btn {
-  border: 1px solid var(--line);
-  border-radius: 11px;
-
   padding: 9px 12px;
 
-  color: #d4d7e0;
-  font-size: 11px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 8px;
 
+  color: #c3c3cf;
+  background: rgba(255,255,255,.025);
+
+  font-size: 10px;
+  font-weight: 600;
   white-space: nowrap;
 
-  transition: .2s ease;
+  transition: var(--transition);
 }
 
 .outline-btn:hover {
-  background: #1a1c25;
-  border-color: rgba(255,255,255,.2);
+  color: white;
+  background: rgba(255,255,255,.08);
+  border-color: rgba(255,255,255,.18);
 }
 
 
-/* =====================================================
-   22. ACTIVITY TABS
-===================================================== */
+/* ================= FILTER TABS ================= */
 
 .tabs {
   display: flex;
-  gap: 22px;
+  align-items: center;
+  gap: 8px;
 
-  border-bottom: 1px solid var(--line);
-
-  margin: 0 -26px;
-  padding: 0 26px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--border);
 }
 
 .tab {
-  border: 0;
-  background: none;
-
-  color: #828692;
-
-  padding: 13px 0 14px;
-
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 7px;
 
-  gap: 8px;
+  padding: 8px 12px;
 
-  font: 500 12px Inter, sans-serif;
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  background: transparent;
+  color: #858592;
 
   cursor: pointer;
 
-  border-bottom: 2px solid transparent;
+  font-size: 10px;
+  font-weight: 600;
 
-  transition: color .2s ease;
+  transition: var(--transition);
 }
 
-.tab:hover {
-  color: #fff;
-}
-
-.tab.active {
-  color: #fff;
-  border-color: #54d6bc;
+.tab svg {
+  width: 16px;
+  height: 16px;
 }
 
 .tab .service-symbol {
   width: 19px;
   height: 19px;
+  min-width: 19px;
 
-  font-size: 13px;
+  border-radius: 5px;
 }
 
-.tab svg {
-  width: 17px;
-  height: 17px;
+.tab .service-symbol svg {
+  width: 13px;
+  height: 13px;
+}
 
-  fill: none;
-  stroke: currentColor;
+.tab:hover {
+  color: white;
+  background: rgba(255,255,255,.05);
+}
 
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.tab.active {
+  color: white;
+  background: rgba(139,92,246,.15);
+  border-color: rgba(167,139,250,.15);
 }
 
 
-/* =====================================================
-   23. ACTIVITY LIST
-===================================================== */
+/* ================= ACTIVITY LIST ================= */
 
 .activity-list {
-  display: flex;
-  flex-direction: column;
-
-  gap: 12px;
-  padding-top: 18px;
-
-  flex: 1 1 auto;
-  min-height: 0;
-
-  max-height: none;
-
-  overflow-y: auto;
-  overscroll-behavior: contain;
-
-  scrollbar-width: thin;
-  scrollbar-color: #62636d #17171d;
+  flex: 1;
+  min-height: 300px;
+  padding-top: 9px;
 }
 
 .activity-item {
   display: flex;
   align-items: center;
+  gap: 12px;
 
-  gap: 13px;
+  padding: 13px 9px;
 
-  padding: 14px 15px;
+  border-bottom: 1px solid rgba(255,255,255,.045);
 
-  border: 1px solid var(--line);
-  border-radius: 14px;
-
-  background: rgba(255,255,255,.018);
-
-  transition:
-    transform .24s ease,
-    border-color .24s ease,
-    background .24s ease;
+  transition: var(--transition);
 }
 
 .activity-item:hover {
-  border-color: rgba(87,178,240,.35);
-
-  background: rgba(72,142,201,.055);
-
-  transform: translateY(-1px);
+  background: rgba(255,255,255,.035);
+  border-radius: 8px;
 }
 
-
-/* Activity icon */
-
 .activity-icon {
-  width: 42px;
-  height: 42px;
-
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  width: 35px;
+  height: 35px;
+  min-width: 35px;
 
   display: grid;
   place-items: center;
 
-  color: #aeb6c6;
-  font-size: 19px;
+  background: rgba(56,189,248,.1);
+  border-radius: 9px;
 
-  flex: 0 0 42px;
+  color: var(--blue);
+  font-size: 16px;
 }
 
-
-/* Activity text */
-
 .activity-copy {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .activity-copy b {
-  display: block;
-
-  font-size: 13px;
-  font-weight: 600;
-
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+
+  color: #e3e3eb;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .activity-copy small {
-  display: block;
-
-  color: var(--muted);
-
-  font: 10px 'DM Mono', monospace;
-
-  margin-top: 6px;
+  color: #777784;
+  font-size: 9px;
 }
 
-
-/* =====================================================
-   24. STATUS LABELS
-===================================================== */
-
 .status {
-  font-size: 10px;
+  padding: 5px 8px;
 
-  padding: 6px 9px;
   border-radius: 20px;
 
-  background: rgba(85,214,176,.1);
-  color: #7fe0c2;
+  color: #86efac;
+  background: rgba(74,222,128,.09);
 
-  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: capitalize;
 }
 
 .status.pending {
-  background: rgba(245,185,66,.1);
-  color: #f2c56d;
+  color: #facc15;
+  background: rgba(250,204,21,.09);
 }
 
 
-/* =====================================================
-   25. EMPTY ACTIVITY STATE
-===================================================== */
+/* ================= EMPTY STATE ================= */
 
 .empty-state {
-  margin: auto;
+  min-height: 270px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
 
   text-align: center;
-
-  padding: 48px 15px;
-
-  color: var(--muted);
+  padding: 25px;
 }
 
 .empty-icon {
-  margin: 0 auto 13px;
-
-  width: 48px;
-  height: 48px;
-
-  border: 1px solid var(--line);
-  border-radius: 15px;
+  width: 47px;
+  height: 47px;
 
   display: grid;
   place-items: center;
 
-  font-size: 22px;
+  margin-bottom: 15px;
+
+  border-radius: 14px;
+
+  color: #a78bfa;
+  background: rgba(167,139,250,.1);
 }
 
 .empty-icon svg {
   width: 23px;
   height: 23px;
-
-  fill: none;
-  stroke: currentColor;
-
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .empty-state b {
-  color: #dce0e8;
-  font-size: 13px;
+  color: #dedee8;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .empty-state p {
-  font-size: 11px;
+  max-width: 250px;
+
+  margin-top: 8px;
+
+  color: #777784;
+  font-size: 10px;
+  line-height: 1.7;
 }
 
 
-/* =====================================================
-   26. ACTIVITY FOOTER
-===================================================== */
+/* ================= ACTIVITY FOOTER ================= */
 
 .activity-footer {
-  border-top: 1px solid var(--line);
-
-  padding-top: 15px;
-  margin-top: 14px;
-
   display: flex;
+  align-items: center;
   justify-content: space-between;
-
   gap: 12px;
 
-  color: var(--muted);
+  padding-top: 17px;
+  margin-top: auto;
+
+  border-top: 1px solid var(--border);
+}
+
+.activity-footer span {
+  color: #777784;
   font-size: 10px;
 }
 
 .activity-footer a {
-  color: #77c8ee;
+  color: #b9a6ff;
+  font-size: 10px;
+  font-weight: 600;
+
+  transition: var(--transition);
+}
+
+.activity-footer a:hover {
+  color: white;
 }
 
 
-/* =====================================================
-   27. PAGE FOOTER
-===================================================== */
+/* ================= PAGE FOOTER ================= */
 
-footer {
+.page-footer {
+  padding: 32px 0 12px;
+
   text-align: center;
 
-  color: #626775;
-
+  color: #686875;
   font-size: 10px;
-
-  padding: 28px 0 0;
 }
 
-footer span {
-  padding: 0 6px;
-}
-
-
-/* =====================================================
-   28. CARD AND BUTTON HOVER POLISH
-===================================================== */
-
-.usage-card,
-.service-link,
-.activity-item,
-.outline-btn,
-.small-action {
-  transition:
-    transform .24s ease,
-    border-color .24s ease,
-    background .24s ease,
-    box-shadow .24s ease;
+.page-footer span {
+  padding: 0 5px;
+  color: #a78bfa;
 }
 
 
-/* =====================================================
-   29. TABLET RESPONSIVE
-===================================================== */
+/* ================= RESPONSIVE TABLET ================= */
 
-@media (max-width: 900px) {
+@media (max-width: 950px) {
 
-  body {
-    overflow: auto;
+  .topbar {
+    padding: 0 4%;
   }
 
   .page {
-    height: auto;
-    max-height: none;
-
-    min-height: calc(100vh - 68px);
-
-    overflow: visible;
-
-    padding-top: 30px;
+    width: 92%;
   }
 
   .overview-grid {
-    flex: none;
-    max-height: none;
-
     grid-template-columns: 1fr;
   }
 
-  .usage-panel {
-    height: 500px;
-    max-height: 65vh;
-  }
-
+  .usage-panel,
   .activity-panel {
-    height: 490px;
-    min-height: 450px;
+    padding: 23px;
   }
 
-  .topnav .nav-icon {
-    flex-basis: 43px;
-
-    width: 43px;
-    min-width: 43px;
-  }
-
-  .welcome-row h1 {
-    font-size: 32px;
+  .activity-list {
+    min-height: 220px;
   }
 }
 
 
-/* =====================================================
-   30. MOBILE RESPONSIVE
-===================================================== */
+/* ================= RESPONSIVE MOBILE ================= */
 
 @media (max-width: 600px) {
 
   .topbar {
     height: 65px;
-    padding: 0 12px;
-  }
-
-  .brand {
-    font-size: 15px;
-    gap: 5px;
+    padding: 0 15px;
   }
 
   .brand-mark {
     width: 28px;
     height: 28px;
-
     font-size: 15px;
   }
 
+  .brand-name {
+    font-size: 18px;
+  }
+
+  .brand-muted {
+    font-size: 11px;
+  }
+
   .topnav {
-    gap: 0;
-    padding: 4px;
+    gap: 2px;
   }
 
-  .topnav .nav-icon {
-    flex-basis: 34px;
-
+  .nav-icon {
     width: 34px;
-    min-width: 34px;
-    height: 37px;
+    height: 38px;
+    border-radius: 9px;
   }
 
-  .topnav .nav-icon:hover {
-    flex-basis: 40px;
-
-    width: 40px;
-    min-width: 40px;
-    height: 43px;
-  }
-
-  .topnav .nav-icon svg {
-    width: 19px;
-    height: 19px;
+  .nav-icon svg {
+    width: 18px;
+    height: 18px;
   }
 
   .humanizer-orb {
-    width: 31px;
-    height: 31px;
+    width: 23px;
+    height: 23px;
   }
 
   .top-actions {
-    gap: 5px;
+    gap: 6px;
   }
 
-  .top-actions .small-action {
+  .small-action,
+  .avatar {
+    width: 33px;
+    height: 33px;
+    border-radius: 9px;
+  }
+
+  .small-action svg,
+  .avatar svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .nav-tooltip {
     display: none;
   }
 
-  .avatar {
-    height: 36px;
-    min-width: 36px;
-  }
-
   .page {
-    padding: 30px 15px;
+    width: calc(100% - 30px);
+    padding-top: 34px;
   }
 
   .welcome-row {
     align-items: flex-start;
     flex-direction: column;
+    gap: 17px;
 
-    margin-bottom: 20px;
+    margin-bottom: 24px;
   }
 
   .welcome-row h1 {
-    font-size: 29px;
+    font-size: 26px;
+  }
+
+  .subheading {
+    font-size: 11px;
+  }
+
+  .upgrade-link {
+    padding: 9px 12px;
+    font-size: 10px;
   }
 
   .usage-panel,
   .activity-panel {
     padding: 17px;
-    border-radius: 17px;
-  }
-
-  .usage-panel {
-    height: 500px;
-    max-height: 65vh;
-  }
-
-  .activity-panel {
-    height: 470px;
-    min-height: 450px;
-  }
-
-  .tabs {
-    margin-left: -17px;
-    margin-right: -17px;
-
-    padding-left: 17px;
-    padding-right: 17px;
-
-    gap: 16px;
-  }
-
-  .tab {
-    font-size: 11px;
-  }
-
-  .activity-footer {
-    flex-direction: column;
-  }
-
-  .usage-card {
-    padding: 14px 11px;
-  }
-
-  .ring {
-    width: 56px;
-    height: 56px;
-
-    flex-basis: 56px;
-  }
-
-  .humanizer-card-orb {
-    width: 43px;
-    height: 43px;
   }
 
   .section-heading h2 {
-    font-size: 17px;
+    font-size: 15px;
   }
 
-  .text-link.usage-cta {
-    padding: 9px;
+  .section-heading p {
     font-size: 10px;
+  }
+
+  .usage-cta {
+    font-size: 9px;
+  }
+
+  .usage-card {
+    min-height: 96px;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .ring {
+    width: 65px;
+    height: 65px;
+    min-width: 65px;
+  }
+
+  .ring span {
+    font-size: 12px;
+  }
+
+  .usage-info p strong {
+    font-size: 13px;
+  }
+
+  .usage-info p {
+    font-size: 10px;
+  }
+
+  .usage-info small {
+    font-size: 9px;
+  }
+
+  .service-title {
+    font-size: 12px;
+  }
+
+  .card-arrow {
+    font-size: 14px;
+  }
+
+  .activity-heading {
+    align-items: flex-start;
+  }
+
+  .outline-btn {
+    padding: 8px 9px;
+    font-size: 9px;
+  }
+
+  .tabs {
+    gap: 4px;
+  }
+
+  .tab {
+    padding: 8px 9px;
+    gap: 5px;
+    font-size: 9px;
+  }
+
+  .activity-item {
+    gap: 9px;
+    padding: 12px 5px;
+  }
+
+  .activity-icon {
+    width: 31px;
+    height: 31px;
+    min-width: 31px;
+  }
+
+  .activity-copy b {
+    max-width: 145px;
+    font-size: 10px;
+  }
+
+  .status {
+    padding: 4px 6px;
+    font-size: 8px;
+  }
+
+  .activity-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page-footer {
+    padding-top: 25px;
   }
 }
 
 
-/* =====================================================
-   31. EXTRA SMALL MOBILE
-===================================================== */
+/* ================= SMALL MOBILE ================= */
 
 @media (max-width: 380px) {
 
-  .brand {
-    font-size: 13px;
-    gap: 4px;
+  .brand-muted {
+    display: none;
   }
 
-  .brand-mark {
-    width: 25px;
-    height: 25px;
+  .topbar {
+    padding: 0 10px;
+  }
+
+  .nav-icon {
+    width: 31px;
   }
 
   .topnav {
     gap: 0;
-    padding: 3px;
   }
 
-  .topnav .nav-icon {
-    flex-basis: 29px;
-
-    width: 29px;
-    min-width: 29px;
-    height: 34px;
+  .small-action {
+    display: none;
   }
 
-  .topnav .nav-icon:hover {
-    flex-basis: 34px;
-
-    width: 34px;
-    min-width: 34px;
-    height: 39px;
+  .usage-cta span {
+    display: none;
   }
 
-  .topnav .nav-icon svg {
-    width: 17px;
-    height: 17px;
+  .activity-heading {
+    gap: 6px;
   }
 
-  .humanizer-orb {
-    width: 27px;
-    height: 27px;
-  }
-
-  .avatar {
-    width: 32px;
-    min-width: 32px;
-    height: 34px;
+  .outline-btn {
+    font-size: 8px;
   }
 }
 
 
-/* =====================================================
-   32. REDUCED MOTION ACCESSIBILITY
-===================================================== */
+/* ================= REDUCED MOTION ================= */
 
 @media (prefers-reduced-motion: reduce) {
 
@@ -1547,6 +1233,7 @@ footer span {
   *::after {
     scroll-behavior: auto !important;
     animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
 
