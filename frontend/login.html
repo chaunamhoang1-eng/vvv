@@ -153,6 +153,24 @@
           <form id="loginForm">
 
 
+            <!-- USERNAME -->
+
+            <label>
+              Username
+            </label>
+
+            <input
+              id="regUsername"
+              type="text"
+              placeholder="Choose a username"
+              minlength="3"
+              maxlength="20"
+              pattern="[A-Za-z0-9_]{3,20}"
+              autocomplete="username"
+              required
+            />
+
+
             <!-- EMAIL -->
 
             <label>
@@ -441,7 +459,9 @@
 
       signInWithEmailAndPassword,
 
-      createUserWithEmailAndPassword
+      createUserWithEmailAndPassword,
+
+      updateProfile
 
     } from
       "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
@@ -781,6 +801,24 @@ loginButton.disabled =
         e.preventDefault();
 
 
+        const usernameValue =
+          document
+            .getElementById(
+              "regUsername"
+            )
+            .value
+            .trim();
+
+
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(usernameValue)) {
+
+          alert("Username must be 3–20 characters and contain only letters, numbers, or underscores.");
+
+          return;
+
+        }
+
+
         const emailValue =
           document
             .getElementById(
@@ -843,6 +881,11 @@ registerButton.disabled =
             );
 
 
+          // Save the chosen username as the Firebase display name.
+          await updateProfile(credential.user, {
+            displayName: usernameValue
+          });
+
           console.log(
             "✅ Firebase account created:",
             credential.user.uid
@@ -888,6 +931,9 @@ registerButton.disabled =
 
                 body:
                   JSON.stringify({
+
+                    username:
+                      usernameValue,
 
                     referralCode:
                       localStorage.getItem(
