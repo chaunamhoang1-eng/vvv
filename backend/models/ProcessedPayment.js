@@ -40,6 +40,14 @@ const processedPaymentSchema = new mongoose.Schema(
       default: "plagiarism",
     },
 
+    // Balance immediately before this purchase is applied.
+    // Used to calculate Turnitin usage since the latest purchase.
+    balanceBeforePurchase: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+
     // Tracks payment processing and helps with retry handling.
     creditStatus: {
       type: String,
