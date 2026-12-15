@@ -1,431 +1,424 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#08090d" />
-  <title>Turnitin Similarity &amp; AI Check – PlagX</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#08090d">
+
+  <title>Turnitin Similarity & AI Check – PlagX</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dashboard.css" />
 
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/dashboard.css">
 </head>
+
 <body class="study-dashboard">
+
+  <!-- TOP NAVIGATION -->
   <header class="study-topbar">
-    <a class="study-brand" href="/dashboard1.html" aria-label="PlagX home">
-      <span class="brand-mark">P</span><span>plagx<span class="brand-muted">detector</span></span>
+
+    <a class="study-brand" href="/dashboard1.html">
+      <span class="brand-mark">P</span>
+      <span>plagx<span class="brand-muted">detector</span></span>
     </a>
-    <nav class="study-nav" aria-label="Main navigation">
-      <a class="nav-icon active" href="/dashboard.html" title="Dashboard" aria-label="Dashboard">⌂</a>
-      <a class="nav-icon" href="#upload" title="Turnitin check" aria-label="Turnitin check">↗</a>
-      <a class="nav-icon purple" href="/humanize" title="Humanizer" aria-label="Humanizer">✦</a>
-      <a class="nav-icon" href="#history" title="Submission history" aria-label="Submission history">◷</a>
-      <button class="nav-icon" type="button" onclick="openAccount()" title="My account" aria-label="My account">♙</button>
+
+    <nav class="study-nav">
+      <a class="nav-icon active" href="/dashboard.html" title="Dashboard">⌂</a>
+      <a class="nav-icon" href="#upload" title="Turnitin Check">↗</a>
+      <a class="nav-icon purple" href="/humanize" title="Humanizer">✦</a>
+      <a class="nav-icon" href="#history" title="Submission History">◷</a>
+
+      <button class="nav-icon" onclick="openAccount()" title="My Account">
+        ♙
+      </button>
     </nav>
+
     <div class="topbar-actions">
-      <button class="top-icon" type="button" onclick="toggleTheme()" id="desktopThemeSwitch" title="Toggle theme"><span id="desktopThemeIcon">☾</span><span id="desktopThemeText">Dark</span></button>
-      <button class="top-icon logout-top" type="button" onclick="logout()" title="Sign out">↗</button>
+
+      <button class="top-icon" onclick="toggleTheme()" id="desktopThemeSwitch">
+        <span id="desktopThemeIcon">☾</span>
+        <span id="desktopThemeText">Dark</span>
+      </button>
+
+      <button class="top-icon logout-top" onclick="logout()" title="Logout">
+        ↗
+      </button>
+
     </div>
+
   </header>
 
+
+  <!-- MAIN CONTENT -->
   <main class="study-main">
-    <div class="page-kicker"><span class="kicker-line"></span><span>TURNITIN WORKSPACE</span></div>
+
+    <div class="page-kicker">
+      <span class="kicker-line"></span>
+      <span>TURNITIN WORKSPACE</span>
+    </div>
+
+
+    <!-- PAGE HEADING -->
     <section class="page-heading">
+
       <div>
-        <h1>Turnitin Similarity &amp; AI Check</h1>
-        <p>Upload a document to measure similarity and AI detection scores in minutes.</p>
+        <h1>Turnitin Similarity & AI Check</h1>
+
+        <p>
+          Upload a document to measure similarity and AI detection scores in minutes.
+        </p>
       </div>
+
+
+      <!-- CREDIT CARD -->
       <div class="quota-pill">
+
         <span class="quota-dot"></span>
+
         <span class="quota-name">TURNITIN QUOTA</span>
+
         <span class="quota-label">AVAILABLE CREDITS</span>
+
         <strong id="credits">—</strong>
+
         <span class="quota-extra">PlagX credits</span>
-        <button type="button" class="quota-refresh" onclick="loadUserStatus()" title="Refresh credits" aria-label="Refresh credits">⟳</button>
+
+        <button
+          type="button"
+          class="quota-refresh"
+          onclick="loadUserStatus()"
+          title="Refresh credits">
+          ⟳
+        </button>
+
       </div>
+
     </section>
 
+
+    <!-- UPLOAD SECTION -->
     <section class="upload-panel-study" id="upload">
+
       <div class="upload-panel-heading">
+
         <div>
           <h2>Check your document</h2>
-          <p>Upload a file to measure similarity and AI detection scores.</p>
+
+          <p>
+            Upload a file to measure similarity and AI detection scores.
+          </p>
         </div>
-        <span class="secure-pill">♧ &nbsp;Private &amp; secure</span>
+
+        <span class="secure-pill">
+          ♧ &nbsp;Private & secure
+        </span>
+
       </div>
+
+
       <form id="uploadForm" enctype="multipart/form-data">
+
         <label class="drop-zone" for="fileInput" id="dropZone">
-          <span class="upload-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></span>
-          <strong>Drag &amp; drop your document</strong>
-          <span class="drop-subtitle">or tap to browse files</span>
-          <span class="file-tags"><span>DOCX</span><span>DOC</span><span>TXT</span></span>
+
+          <span class="upload-symbol">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2"/>
+            </svg>
+          </span>
+
+          <strong>Drag & drop your document</strong>
+
+          <span class="drop-subtitle">
+            or tap to browse files
+          </span>
+
+          <span class="file-tags">
+            <span>DOCX</span>
+            <span>DOC</span>
+            <span>TXT</span>
+          </span>
+
           <span class="browse-button">Browse files</span>
-          <span class="selected-file" id="selectedFileName">No file selected</span>
-          <input type="file" id="fileInput" name="file" accept=".doc,.docx,.txt" required />
+
+          <span class="selected-file" id="selectedFileName">
+            No file selected
+          </span>
+
+          <input
+            type="file"
+            id="fileInput"
+            name="file"
+            accept=".doc,.docx,.txt"
+            required
+          >
+
         </label>
+
+
         <div class="upload-form-footer">
-          <span class="privacy-note"><span>♧</span> Files are handled securely for your report.</span>
-          <button type="submit" class="submit-analysis" id="uploadButton">Submit for analysis <span>→</span></button>
+
+          <span class="privacy-note">
+            ♧ Files are handled securely for your report.
+          </span>
+
+          <button
+            type="submit"
+            class="submit-analysis"
+            id="uploadButton">
+
+            Submit for analysis <span>→</span>
+
+          </button>
+
         </div>
+
       </form>
+
     </section>
 
+
+    <!-- REPORT SETTINGS -->
     <section class="report-settings">
+
       <details>
-        <summary><span>☷</span> Report Settings <span class="settings-chevron">⌄</span></summary>
-        <div class="settings-content">Your existing report processing settings are applied automatically.</div>
+
+        <summary>
+          <span>☷</span>
+          Report Settings
+          <span class="settings-chevron">⌄</span>
+        </summary>
+
+        <div class="settings-content">
+          Your existing report processing settings are applied automatically.
+        </div>
+
       </details>
+
     </section>
 
+
+    <!-- SUBMISSION HISTORY -->
     <section class="history-section results-section" id="history">
+
       <div class="history-heading">
-        <div><h2>Submission History</h2><p>View and manage your Turnitin submissions</p></div>
-        <span class="history-count" id="historyCount">YOUR REPORTS</span>
+
+        <div>
+          <h2>Submission History</h2>
+
+          <p>
+            View and manage your Turnitin submissions
+          </p>
+        </div>
+
+        <span class="history-count" id="historyCount">
+          YOUR REPORTS
+        </span>
+
       </div>
+
+
       <div class="history-table-wrap">
+
         <table class="history-table">
-          <thead><tr><th>DOCUMENT</th><th>AI</th><th>SIMILARITY</th><th>SUBMITTED</th><th>ACTIONS</th></tr></thead>
-          <tbody id="reportTable"><tr><td colspan="5" class="loading-cell">Loading submissions...</td></tr></tbody>
+
+          <thead>
+            <tr>
+              <th>DOCUMENT</th>
+              <th>AI</th>
+              <th>SIMILARITY</th>
+              <th>SUBMITTED</th>
+              <th>ACTIONS</th>
+            </tr>
+          </thead>
+
+          <tbody id="reportTable">
+
+            <tr>
+              <td colspan="5" class="loading-cell">
+                Loading submissions...
+              </td>
+            </tr>
+
+          </tbody>
+
         </table>
+
       </div>
+
+
+      <!-- PAGINATION -->
       <div id="paginationWrapper" class="pagination-wrapper">
-        <div class="pagination-info" id="paginationInfo">Showing 0–0 of 0</div>
+
+        <div class="pagination-info" id="paginationInfo">
+          Showing 0–0 of 0
+        </div>
+
         <div class="pagination" id="pagination"></div>
+
       </div>
+
     </section>
+
   </main>
 
+
+  <!-- MOBILE DRAWER -->
   <aside class="mobile-drawer" id="mobileDrawer">
-    <h3 class="drawer-title"><a href="/dashboard1.html">plagxdetector.com</a></h3>
-    <a class="active" href="/dashboard.html">Dashboard</a>
-    <a id="creditItemMobile">Credits: <span id="creditsMobile">—</span></a>
-    <a onclick="redirectToPurchase()">Purchase / Plans</a>
-    <a onclick="showPurchaseHistory()">🧾 Purchase History</a>
-    <a href="/humanize">✍️ Humanize Text</a>
-    <a onclick="openAccount()">My Account</a>
-    <a onclick="logout()">Sign Out</a>
-  </aside>
-  <div class="drawer-overlay" id="overlay" onclick="closeDrawer()"></div>
 
-<!-- ======================================================
-     ACCOUNT PANEL
-====================================================== -->
-
-<div
-  class="account-panel"
-  id="accountPanel">
-
-
-  <div class="account-header">
-
-
-    <h3>
-
-      My Account
-
+    <h3 class="drawer-title">
+      <a href="/dashboard1.html">plagxdetector.com</a>
     </h3>
 
+    <a class="active" href="/dashboard.html">Dashboard</a>
 
-    <span
-      class="close-btn"
-      onclick="closeAccount()">
+    <a id="creditItemMobile">
+      Credits: <span id="creditsMobile">—</span>
+    </a>
 
-      ×
+    <a href="javascript:void(0)" onclick="redirectToPurchase()">
+      Purchase / Plans
+    </a>
 
-    </span>
+    <a href="/purchase-history.html">
+      🧾 Purchase History
+    </a>
 
+    <a href="/humanize">✍️ Humanize Text</a>
+
+    <a href="javascript:void(0)" onclick="openAccount()">
+      My Account
+    </a>
+
+    <a href="javascript:void(0)" onclick="logout()">
+      Sign Out
+    </a>
+
+  </aside>
+
+  <div
+    class="drawer-overlay"
+    id="overlay"
+    onclick="closeDrawer()">
+  </div>
+
+
+  <!-- ACCOUNT PANEL -->
+  <div class="account-panel" id="accountPanel">
+
+    <div class="account-header">
+
+      <h3>My Account</h3>
+
+      <span class="close-btn" onclick="closeAccount()">
+        ×
+      </span>
+
+    </div>
+
+    <div class="account-body">
+
+      <p>
+        <strong>Email</strong>
+        <br>
+        <span id="accEmail">—</span>
+      </p>
+
+      <p>
+        <strong>Credits</strong>
+        <br>
+        <span id="accCredits">—</span>
+      </p>
+
+      <button class="danger-btn" type="button">
+        Delete My Account
+      </button>
+
+    </div>
 
   </div>
 
 
+  <!-- THEME AND MOBILE DRAWER -->
+  <script>
 
-  <div class="account-body">
+    function updateThemeButton() {
 
+      const isLight =
+        document.body.classList.contains("light");
 
-    <!-- EMAIL -->
+      const icon = document.getElementById("desktopThemeIcon");
+      const text = document.getElementById("desktopThemeText");
 
-    <p>
-
-
-      <strong>
-
-        Email
-
-      </strong>
-
-
-      <br />
+      if (icon) icon.textContent = isLight ? "☀️" : "🌙";
+      if (text) text.textContent = isLight ? "Light" : "Dark";
+    }
 
 
-      <span
-        id="accEmail">
+    function toggleTheme() {
 
-        —
+      const isLight =
+        document.body.classList.toggle("light");
 
-      </span>
+      localStorage.setItem(
+        "theme",
+        isLight ? "light" : "dark"
+      );
 
-
-    </p>
-
-
-
-    <!-- CREDITS -->
-
-    <p>
+      updateThemeButton();
+    }
 
 
-      <strong>
+    function initTheme() {
 
-        Credits
+      const saved = localStorage.getItem("theme");
 
-      </strong>
+      document.body.classList.toggle(
+        "light",
+        saved === "light"
+      );
 
-
-      <br />
-
-
-      <span
-        id="accCredits">
-
-        —
-
-      </span>
+      updateThemeButton();
+    }
 
 
-    </p>
+    function openDrawer() {
+      document.getElementById("mobileDrawer")?.classList.add("open");
+      document.getElementById("overlay")?.classList.add("show");
+    }
 
 
-
-    <!-- DELETE -->
-
-    <button
-      class="danger-btn">
-
-      Delete My Account
-
-    </button>
+    function closeDrawer() {
+      document.getElementById("mobileDrawer")?.classList.remove("open");
+      document.getElementById("overlay")?.classList.remove("show");
+    }
 
 
-  </div>
+    function openAccount() {
+      document.getElementById("accountPanel")?.classList.add("open");
+    }
 
 
-</div>
+    function closeAccount() {
+      document.getElementById("accountPanel")?.classList.remove("open");
+    }
 
 
+    function redirectToPurchase() {
+      window.location.href = "https://unlocks.sell.app/";
+    }
 
 
+    initTheme();
 
+  </script>
+
+
+  <!-- MAIN DASHBOARD JAVASCRIPT -->
   <script type="module" src="/dashboard.js"></script>
-<script>
 
-
-/* ======================================================
-   THEME SWITCH
-====================================================== */
-
-function updateThemeButton() {
-
-
-  const isLight =
-    document.body.classList.contains("light");
-
-
-  /* ====================================================
-     MOBILE
-  ==================================================== */
-
-  const mobileIcon =
-    document.getElementById(
-      "mobileThemeIcon"
-    );
-
-
-  const mobileText =
-    document.getElementById(
-      "mobileThemeText"
-    );
-
-
-  if (
-    mobileIcon &&
-    mobileText
-  ) {
-
-    mobileIcon.textContent =
-      isLight
-        ? "☀️"
-        : "🌙";
-
-
-    mobileText.textContent =
-      isLight
-        ? "Light"
-        : "Dark";
-
-  }
-
-
-
-  /* ====================================================
-     DESKTOP
-  ==================================================== */
-
-  const desktopIcon =
-    document.getElementById(
-      "desktopThemeIcon"
-    );
-
-
-  const desktopText =
-    document.getElementById(
-      "desktopThemeText"
-    );
-
-
-  if (
-    desktopIcon &&
-    desktopText
-  ) {
-
-    desktopIcon.textContent =
-      isLight
-        ? "☀️"
-        : "🌙";
-
-
-    desktopText.textContent =
-      isLight
-        ? "Light"
-        : "Dark";
-
-  }
-
-}
-
-
-
-/* ======================================================
-   TOGGLE THEME
-====================================================== */
-
-function toggleTheme() {
-
-
-  const isLight =
-    document.body.classList.toggle(
-      "light"
-    );
-
-
-  localStorage.setItem(
-    "theme",
-    isLight
-      ? "light"
-      : "dark"
-  );
-
-
-  updateThemeButton();
-
-}
-
-
-
-/* ======================================================
-   INITIALIZE THEME
-====================================================== */
-
-function initTheme() {
-
-
-  const saved =
-    localStorage.getItem(
-      "theme"
-    );
-
-
-  if (
-    saved === "light"
-  ) {
-
-    document.body.classList.add(
-      "light"
-    );
-
-  } else {
-
-    document.body.classList.remove(
-      "light"
-    );
-
-  }
-
-
-  updateThemeButton();
-
-}
-
-
-initTheme();
-
-
-
-/* ======================================================
-   MOBILE DRAWER
-====================================================== */
-
-function openDrawer() {
-
-
-  document
-    .getElementById(
-      "mobileDrawer"
-    )
-    .classList.add(
-      "open"
-    );
-
-
-  document
-    .getElementById(
-      "overlay"
-    )
-    .classList.add(
-      "show"
-    );
-
-}
-
-
-
-/* ======================================================
-   CLOSE DRAWER
-====================================================== */
-
-function closeDrawer() {
-
-
-  document
-    .getElementById(
-      "mobileDrawer"
-    )
-    .classList.remove(
-      "open"
-    );
-
-
-  document
-    .getElementById(
-      "overlay"
-    )
-    .classList.remove(
-      "show"
-    );
-
-}
-
-
-</script>
 </body>
 </html>
