@@ -26,7 +26,7 @@ router.get("/status", async (req, res) => {
 
     if (!user && email) {
       user = await User.findOne({
-        email: email.toLowerCase()
+        email: email.toLowerCase().trim()
       });
 
       if (user) {
@@ -63,7 +63,7 @@ router.get("/status", async (req, res) => {
       });
     }
 
-    const normalizedEmail = user.email.toLowerCase();
+    const normalizedEmail = user.email.toLowerCase().trim();
 
     // ================= CURRENT BALANCES =================
 
@@ -85,11 +85,11 @@ router.get("/status", async (req, res) => {
         creditType: "plagiarism",
         creditStatus: "completed"
       })
-      .sort({
-        createdAt: -1,
-        _id: -1
-      })
-      .lean();
+        .sort({
+          createdAt: -1,
+          _id: -1
+        })
+        .lean();
 
     let turnitinPurchased = 0;
     let turnitinUsed = 0;
@@ -100,30 +100,35 @@ router.get("/status", async (req, res) => {
       latestTurnitinPurchase.balanceBeforePurchase !== null &&
       latestTurnitinPurchase.balanceBeforePurchase !== undefined
     ) {
-      turnitinPurchased = Number(
-        latestTurnitinPurchase.credits
-      ) || 0;
-
-      const balanceBeforePurchase = Number(
-        latestTurnitinPurchase.balanceBeforePurchase
-      ) || 0;
-
-      // Usage since the latest purchase.
-      const calculatedUsed =
-        balanceBeforePurchase +
-        turnitinPurchased -
-        turnitinCredits;
-
-      turnitinUsed = Math.min(
-        turnitinPurchased,
-        Math.max(0, calculatedUsed)
+      const balanceBeforePurchase = Math.max(
+        0,
+        Number(latestTurnitinPurchase.balanceBeforePurchase) || 0
       );
 
+      const latestPurchaseCredits = Math.max(
+        0,
+        Number(latestTurnitinPurchase.credits) || 0
+      );
+
+      // Include old balance + latest purchased credits.
+      turnitinPurchased =
+        balanceBeforePurchase + latestPurchaseCredits;
+
+      // Total credits consumed since the latest purchase.
+      turnitinUsed = Math.min(
+        turnitinPurchased,
+        Math.max(
+          0,
+          turnitinPurchased - turnitinCredits
+        )
+      );
+
+      // Percentage of total available credits consumed.
       turnitinPercentage =
         turnitinPurchased > 0
           ? Math.round(
-              (turnitinUsed / turnitinPurchased) * 100
-            )
+              (turnitinUsed / turnitinPurchased) * 10000
+            ) / 100
           : null;
     }
 
@@ -214,11 +219,7 @@ router.get("/status", async (req, res) => {
         purchased: turnitinPurchased,
         remaining: turnitinCredits,
         used: turnitinUsed,
-
-        // Percentage of latest purchase credits consumed.
         usedPercentage: turnitinPercentage,
-
-        // Compatibility with existing dashboard code.
         percentage: turnitinPercentage
       },
 
@@ -228,11 +229,7 @@ router.get("/status", async (req, res) => {
         purchasedWords: humanizerPurchasedWords,
         usedWords: humanizerUsedWords,
         remainingWords: humanizerRemainingWords,
-
-        // Percentage of total purchased words remaining.
         remainingPercentage: humanizerRemainingPercentage,
-
-        // Compatibility with existing dashboard code.
         percentage: humanizerRemainingPercentage
       }
     });
