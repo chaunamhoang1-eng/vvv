@@ -8,7 +8,7 @@ const router = express.Router();
 const HUMANIZER_PRODUCT_TITLE = "Humanizing Services";
 
 const PLAGIARISM_PACKAGES = {
-  "Individual Check": 1,
+  "individual-check": 1,
   "3 Bundle Checks": 3,
   "6 Bundle Checks": 6,
   "10 Bundle Check": 10,
