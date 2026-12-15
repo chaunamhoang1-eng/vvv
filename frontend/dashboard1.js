@@ -12,7 +12,6 @@ import {
   browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
 
-// Firebase configuration
 const firebaseConfig = {
   apiKey: "AIzaSyAbvVgUW6H3sJBY3Sng7JSCzyBFN1PxrnQ",
   authDomain: "login-98c26.firebaseapp.com",
@@ -22,7 +21,6 @@ const firebaseConfig = {
   appId: "1:199892612420:web:db0aeb5bd145f335955311"
 };
 
-// Initialize Firebase
 const app = getApps().length
   ? getApps()[0]
   : initializeApp(firebaseConfig);
@@ -36,7 +34,6 @@ const $ = (id) => document.getElementById(id);
 let reports = [];
 let activeFilter = "all";
 
-// Format date
 function dateLabel(value) {
   if (!value) return "Date unavailable";
 
@@ -54,7 +51,10 @@ function dateLabel(value) {
   });
 }
 
-// Authenticated API request
+function formatNumber(value) {
+  return (Number(value) || 0).toLocaleString("en-IN");
+}
+
 async function authFetch(url) {
   const user = auth.currentUser;
 
@@ -71,7 +71,31 @@ async function authFetch(url) {
   });
 }
 
-// Display empty activity message
+// Update circular progress ring.
+function updateRing(elementId, percentage, color) {
+  const ring = $(elementId);
+
+  if (!ring) return;
+
+  const value = Number(percentage);
+
+  if (!Number.isFinite(value)) {
+    ring.style.setProperty("--usage-percent", "0%");
+    return;
+  }
+
+  const safeValue = Math.max(0, Math.min(100, value));
+
+  ring.style.setProperty(
+    "--usage-percent",
+    `${safeValue}%`
+  );
+
+  if (color) {
+    ring.style.setProperty("--usage-color", color);
+  }
+}
+
 function showEmpty(title, message) {
   $("activityList").innerHTML = `
     <div class="empty-state">
@@ -82,7 +106,6 @@ function showEmpty(title, message) {
   `;
 }
 
-// Render recent activity
 function renderActivity() {
   const items = activeFilter === "humanizer" ? [] : reports;
 
@@ -149,37 +172,105 @@ function renderActivity() {
     `${items.length} recent report${items.length === 1 ? "" : "s"}`;
 }
 
-// Load credits and reports
-async function loadDashboard() {
-
-  // Load credits
+// Load usage information.
+async function loadUsage() {
   try {
-    const statusResponse = await authFetch("/api/user/status");
+    const response = await authFetch("/api/user/status");
 
-    if (statusResponse.ok) {
-      const data = await statusResponse.json();
+    if (!response.ok) {
+      throw new Error(`Usage request failed (${response.status})`);
+    }
 
-      const credits = Number(data.credits) || 0;
+    const data = await response.json();
 
-      $("creditCount").textContent =
-        credits.toLocaleString();
+    // ================= TURNITIN =================
+
+    const turnitin = data.turnitin || {};
+
+    const turnitinCredits = Number(
+      turnitin.remaining ?? data.credits ?? 0
+    );
+
+    $("creditCount").textContent =
+      formatNumber(turnitinCredits);
+
+    if (turnitin.percentage === null ||
+        turnitin.percentage === undefined) {
+      $("creditRing").textContent = "—";
+      $("turnitinUsageText").textContent =
+        "Purchase credits to track usage";
+
+      updateRing("turnitinRing", 0, "#38bdf8");
+    } else {
+      const percentage = Number(turnitin.percentage);
 
       $("creditRing").textContent =
-        credits.toLocaleString();
+        `${percentage}%`;
+
+      $("turnitinUsageText").textContent =
+        `${formatNumber(turnitin.used)} used of ${formatNumber(turnitin.purchased)} credits`;
+
+      updateRing("turnitinRing", percentage, "#38bdf8");
+    }
+
+    // ================= HUMANIZER =================
+
+    const humanizer = data.humanizer || {};
+
+    const remainingWords = Number(
+      humanizer.remainingWords || 0
+    );
+
+    const usedWords = Number(
+      humanizer.usedWords || 0
+    );
+
+    const purchasedWords = Number(
+      humanizer.purchasedWords || 0
+    );
+
+    $("humanizerWordsRemaining").textContent =
+      formatNumber(remainingWords);
+
+    if (
+      humanizer.percentage === null ||
+      humanizer.percentage === undefined
+    ) {
+      $("humanizerPercentage").textContent = "—";
+
+      $("humanizerUsageText").textContent =
+        "Purchase a package to track usage";
+
+      updateRing("humanizerRing", 0, "#a78bfa");
 
     } else {
-      $("creditCount").textContent = "—";
-      $("creditRing").textContent = "—";
+      const percentage = Number(humanizer.percentage);
+
+      $("humanizerPercentage").textContent =
+        `${percentage}%`;
+
+      $("humanizerUsageText").textContent =
+        `${formatNumber(usedWords)} used of ${formatNumber(purchasedWords)} words`;
+
+      updateRing("humanizerRing", percentage, "#a78bfa");
     }
 
   } catch (error) {
-    console.warn("Could not load PlagX usage:", error);
+    console.warn("Could not load usage:", error);
 
     $("creditCount").textContent = "—";
     $("creditRing").textContent = "—";
-  }
 
-  // Load recent reports
+    $("humanizerWordsRemaining").textContent = "—";
+    $("humanizerPercentage").textContent = "—";
+
+    $("turnitinUsageText").textContent = "Usage unavailable";
+    $("humanizerUsageText").textContent = "Usage unavailable";
+  }
+}
+
+// Load recent reports.
+async function loadReports() {
   try {
     const response = await authFetch(
       "/api/reports?page=1&limit=12"
@@ -214,11 +305,16 @@ async function loadDashboard() {
   }
 }
 
-// Activity filter tabs
+async function loadDashboard() {
+  await Promise.all([
+    loadUsage(),
+    loadReports()
+  ]);
+}
+
+// Activity filters.
 document.querySelectorAll(".tab").forEach(button => {
-
   button.addEventListener("click", () => {
-
     document.querySelectorAll(".tab").forEach(tab => {
       tab.classList.remove("active");
     });
@@ -229,26 +325,20 @@ document.querySelectorAll(".tab").forEach(button => {
 
     renderActivity();
   });
-
 });
 
-// Logout
+// Logout.
 $("logoutBtn").addEventListener("click", async () => {
-
   try {
     await signOut(auth);
-
     window.location.href = "/login.html";
-
   } catch (error) {
     console.error("Logout failed:", error);
   }
-
 });
 
-// Authentication check
+// Authentication.
 onAuthStateChanged(auth, async user => {
-
   if (!user) {
     window.location.href = "/login.html";
     return;
@@ -262,5 +352,4 @@ onAuthStateChanged(auth, async user => {
     displayName ? `, ${displayName}` : "";
 
   await loadDashboard();
-
 });
