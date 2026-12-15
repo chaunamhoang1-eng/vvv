@@ -4,136 +4,164 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#08080b">
+  <meta name="theme-color" content="#09090c">
 
   <title>PlagX Dashboard</title>
 
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Dashboard CSS -->
   <link rel="stylesheet" href="/dashboard1.css">
+
+  <!-- Dashboard JavaScript -->
   <script type="module" src="/dashboard1.js"></script>
 </head>
 
 <body>
 
-  <!-- HEADER -->
+  <!-- ================= HEADER ================= -->
+
   <header class="topbar">
+    <div class="topbar-inner">
 
-    <a class="brand" href="/dashboard1.html" aria-label="PlagX Dashboard">
-      <span class="brand-mark">P</span>
-      <span class="brand-name">plagx</span>
-      <span class="brand-muted">detector</span>
-    </a>
-
-    <!-- MAIN NAVIGATION -->
-    <nav class="topnav" aria-label="Main navigation">
-
-      <a class="nav-icon active"
-         href="/dashboard1.html"
-         title="Dashboard"
-         aria-label="Dashboard">
-
-        <svg viewBox="0 0 24 24">
-          <path d="m3.5 10 8.5-7 8.5 7v10a1 1 0 0 1-1 1h-5.5v-7h-4v7H4.5a1 1 0 0 1-1-1z"/>
-        </svg>
-        <span class="nav-tooltip">Dashboard</span>
+      <!-- BRAND -->
+      <a class="brand" href="/dashboard1.html" aria-label="PlagX Dashboard">
+        <span class="brand-mark">P</span>
+        <span class="brand-name">plagx</span>
+        <span class="brand-muted">detector</span>
       </a>
 
-      <a class="nav-icon turnitin-icon"
-         href="/dashboard.html"
-         title="Turnitin Reports"
-         aria-label="Turnitin Reports">
+      <!-- MAIN NAVIGATION -->
+      <nav class="topnav" aria-label="Main navigation">
 
-        <svg viewBox="0 0 24 24">
-          <path d="M7 17 17 7"/>
-          <path d="M9 7h8v8"/>
-        </svg>
-        <span class="nav-tooltip">Turnitin Reports</span>
-      </a>
+        <!-- Dashboard -->
+        <a class="nav-icon active"
+           href="/dashboard1.html"
+           title="Dashboard"
+           aria-label="Dashboard">
 
-      <a class="nav-icon humanizer-icon"
-         href="/humanize"
-         title="AI Humanizer"
-         aria-label="AI Humanizer">
+          <svg viewBox="0 0 24 24">
+            <path d="m3.5 10 8.5-7 8.5 7v10a1 1 0 0 1-1 1h-5.5v-7h-4v7H4.5a1 1 0 0 1-1-1z"/>
+          </svg>
 
-        <img
-          src="/humanizer-icon.webp"
-          class="humanizer-orb"
-          alt=""
-        >
-        <span class="nav-tooltip">AI Humanizer</span>
-      </a>
+          <span class="nav-tooltip">Dashboard</span>
+        </a>
 
-      <a class="nav-icon"
-         href="/purchase-history.html"
-         title="Purchase History"
-         aria-label="Purchase History">
+        <!-- Turnitin -->
+        <a class="nav-icon turnitin-icon"
+           href="/dashboard.html"
+           title="Turnitin Reports"
+           aria-label="Turnitin Reports">
 
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M12 6v6l4 2"/>
-        </svg>
-        <span class="nav-tooltip">Purchase History</span>
-      </a>
+          <svg viewBox="0 0 24 24">
+            <path d="M7 17 17 7"/>
+            <path d="M9 7h8v8"/>
+          </svg>
 
-      <a class="nav-icon"
-         href="/referrals.html"
-         title="Refer and Earn"
-         aria-label="Refer and Earn">
+          <span class="nav-tooltip">Turnitin Reports</span>
+        </a>
 
-        <svg viewBox="0 0 24 24">
-          <path d="M12 3v18"/>
-          <path d="M5 7h14"/>
-          <path d="M7 7c-3 0-3 5 0 5h5V7"/>
-          <path d="M17 7c3 0 3 5 0 5h-5V7"/>
-          <path d="M5 17h14l-2 4H7z"/>
-        </svg>
-        <span class="nav-tooltip">Refer and Earn</span>
-      </a>
+        <!-- Humanizer -->
+        <a class="nav-icon humanizer-icon"
+           href="/humanize"
+           title="AI Humanizer"
+           aria-label="AI Humanizer">
 
-    </nav>
+          <img
+            src="/humanizer-icon.webp"
+            class="humanizer-orb"
+            alt=""
+          >
 
-    <!-- RIGHT ACTIONS -->
-    <div class="top-actions">
+          <span class="nav-tooltip">AI Humanizer</span>
+        </a>
 
-      <a class="small-action"
-         href="/purchase-history.html"
-         title="Purchase History"
-         aria-label="Purchase History">
+        <!-- Purchase History -->
+        <a class="nav-icon"
+           href="/purchase-history.html"
+           title="Purchase History"
+           aria-label="Purchase History">
 
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M12 6v6l4 2"/>
-        </svg>
-      </a>
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 6v6l4 2"/>
+          </svg>
 
-      <button class="avatar"
-              id="logoutBtn"
-              type="button"
-              title="Log out"
-              aria-label="Log out">
+          <span class="nav-tooltip">Purchase History</span>
+        </a>
 
-        <svg viewBox="0 0 24 24">
-          <path d="M5 12h13"/>
-          <path d="m13 6 6 6-6 6"/>
-        </svg>
-      </button>
+        <!-- Referrals -->
+        <a class="nav-icon"
+           href="/referrals.html"
+           title="Refer and Earn"
+           aria-label="Refer and Earn">
+
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3v18"/>
+            <path d="M5 7h14"/>
+            <path d="M7 7c-3 0-3 5 0 5h5V7"/>
+            <path d="M17 7c3 0 3 5 0 5h-5V7"/>
+            <path d="M5 17h14l-2 4H7z"/>
+          </svg>
+
+          <span class="nav-tooltip">Refer and Earn</span>
+        </a>
+
+      </nav>
+
+      <!-- RIGHT ACTIONS -->
+      <div class="top-actions">
+
+        <a class="small-action"
+           href="/purchase-history.html"
+           title="Purchase History"
+           aria-label="Purchase History">
+
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 6v6l4 2"/>
+          </svg>
+        </a>
+
+        <button class="avatar"
+                id="logoutBtn"
+                type="button"
+                title="Log out"
+                aria-label="Log out">
+
+          <svg viewBox="0 0 24 24">
+            <path d="M5 12h13"/>
+            <path d="m13 6 6 6-6 6"/>
+          </svg>
+        </button>
+
+      </div>
 
     </div>
   </header>
 
 
-  <!-- MAIN PAGE -->
+  <!-- ================= MAIN PAGE ================= -->
+
   <main class="page">
 
+    <!-- PAGE LABEL -->
     <div class="eyebrow">
       <span></span>
       DASHBOARD
     </div>
 
-    <!-- WELCOME -->
+
+    <!-- WELCOME SECTION -->
     <section class="welcome-row">
 
       <div>
-        <h1>Welcome back<span id="userName"></span>.</h1>
+        <h1>
+          Welcome back<span id="userName"></span>.
+        </h1>
 
         <p class="subheading">
           Your workspace for document checks and writing tools.
@@ -142,18 +170,22 @@
 
       <a class="upgrade-link" href="https://unlocks.sell.app/">
         <span>＋</span>
-        Need more credits?
+        Need more usage?
       </a>
 
     </section>
 
 
-    <!-- DASHBOARD GRID -->
+    <!-- ================= DASHBOARD GRID ================= -->
+
     <section class="overview-grid">
 
-      <!-- LEFT: USAGE PANEL -->
-      <div class="usage-panel panel">
 
+      <!-- ================= LEFT USAGE PANEL ================= -->
+
+      <aside class="usage-panel panel">
+
+        <!-- PANEL HEADING -->
         <div class="section-heading">
 
           <div>
@@ -170,12 +202,13 @@
             </svg>
 
             <span>Need More Usage?</span>
+
           </a>
 
         </div>
 
 
-        <!-- TURNITIN USAGE -->
+        <!-- TURNITIN USAGE CARD -->
         <a class="usage-card" href="/dashboard.html">
 
           <div class="ring" id="turnitinRing">
@@ -213,7 +246,7 @@
         </a>
 
 
-        <!-- HUMANIZER USAGE -->
+        <!-- HUMANIZER USAGE CARD -->
         <a class="usage-card humanizer-usage-card" href="/humanize">
 
           <div class="ring purple-ring" id="humanizerRing">
@@ -254,10 +287,13 @@
         </a>
 
 
-        <!-- SERVICES -->
-        <div class="services-label">SERVICES</div>
+        <!-- SERVICES LABEL -->
+        <div class="services-label">
+          SERVICES
+        </div>
 
 
+        <!-- TURNITIN SERVICE -->
         <a class="service-link" href="/dashboard.html">
 
           <span class="service-symbol blue">
@@ -277,6 +313,7 @@
         </a>
 
 
+        <!-- HUMANIZER SERVICE -->
         <a class="service-link" href="/humanize">
 
           <span class="service-symbol purple">
@@ -296,12 +333,14 @@
 
         </a>
 
-      </div>
+      </aside>
 
 
-      <!-- RIGHT: ACTIVITY PANEL -->
-      <div class="activity-panel panel">
+      <!-- ================= RIGHT ACTIVITY PANEL ================= -->
 
+      <section class="activity-panel panel">
+
+        <!-- ACTIVITY HEADING -->
         <div class="section-heading activity-heading">
 
           <div>
@@ -319,6 +358,7 @@
         <!-- ACTIVITY FILTERS -->
         <div class="tabs" role="tablist" aria-label="Activity filter">
 
+          <!-- ALL -->
           <button class="tab active"
                   data-filter="all"
                   type="button">
@@ -333,6 +373,7 @@
           </button>
 
 
+          <!-- TURNITIN -->
           <button class="tab"
                   data-filter="turnitin"
                   type="button">
@@ -349,6 +390,7 @@
           </button>
 
 
+          <!-- HUMANIZER -->
           <button class="tab"
                   data-filter="humanizer"
                   type="button">
@@ -392,7 +434,9 @@
         <!-- ACTIVITY FOOTER -->
         <div class="activity-footer">
 
-          <span id="activityCount">Loading activity…</span>
+          <span id="activityCount">
+            Loading activity…
+          </span>
 
           <a href="/dashboard.html">
             Open Turnitin dashboard →
@@ -400,12 +444,13 @@
 
         </div>
 
-      </div>
+      </section>
 
     </section>
 
 
-    <!-- FOOTER -->
+    <!-- ================= FOOTER ================= -->
+
     <footer class="page-footer">
       PlagX <span>·</span> Your document workspace
     </footer>
