@@ -32,13 +32,13 @@
 <body>
 
 <!-- NAVBAR -->
-<header class="navbar">
+<header class="navbar" id="siteNavbar">
   <a href="/" class="logo">
     <img src="logo.png" alt="PlagX logo">
     <span>PlagX</span>
   </a>
 
-  <nav class="nav-links">
+  <nav class="nav-links" aria-label="Main navigation">
     <a href="#features">Features</a>
     <a href="#how-it-works">How it works</a>
     <a href="#pricing">Pricing</a>
@@ -49,7 +49,49 @@
     <a href="/login.html" class="btn-login">Login</a>
     <a href="/register.html" class="btn-register">Get Started</a>
   </div>
+
+  <button class="mobile-menu-trigger" id="mobileMenuTrigger"
+          type="button" aria-label="Open navigation menu"
+          aria-controls="mobileMenu" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
 </header>
+
+<!-- MOBILE NAVIGATION OVERLAY -->
+<div class="mobile-menu-backdrop" id="mobileMenuBackdrop"></div>
+
+<aside class="mobile-menu" id="mobileMenu"
+       aria-hidden="true" aria-label="Mobile navigation">
+  <div class="mobile-menu-top">
+    <a href="/" class="mobile-menu-brand">
+      <img src="logo.png" alt="">
+      <span>PlagX</span>
+    </a>
+    <button class="mobile-menu-close" id="mobileMenuClose"
+            type="button" aria-label="Close navigation menu">×</button>
+  </div>
+
+  <nav class="mobile-menu-links" aria-label="Mobile main navigation">
+    <button class="mobile-services-toggle" id="mobileServicesToggle"
+            type="button" aria-expanded="false">
+      <span>Services</span><span class="services-chevron">⌄</span>
+    </button>
+    <div class="mobile-services-submenu" id="mobileServicesSubmenu">
+      <a href="/dashboard.html">Turnitin Reports <span>↗</span></a>
+      <a href="/humanize">AI Humanizer <span>↗</span></a>
+    </div>
+
+    <a href="#features">Features</a>
+    <a href="#how-it-works">How it works</a>
+    <a href="#pricing">Pricing</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+
+  <div class="mobile-menu-actions">
+    <a href="/register.html" class="mobile-menu-get-started">Get Started</a>
+    <a href="/login.html" class="mobile-menu-sign-in">Sign In</a>
+  </div>
+</aside>
 
 <!-- SERVICE WORKER -->
 <script>
@@ -685,6 +727,63 @@ function openDiscord() {
     "noopener,noreferrer"
   );
 }
+</script>
+
+
+<!-- PLAGX MOBILE NAVIGATION -->
+<script>
+(() => {
+  const trigger = document.getElementById("mobileMenuTrigger");
+  const closeButton = document.getElementById("mobileMenuClose");
+  const backdrop = document.getElementById("mobileMenuBackdrop");
+  const menu = document.getElementById("mobileMenu");
+  const servicesToggle = document.getElementById("mobileServicesToggle");
+  const servicesSubmenu = document.getElementById("mobileServicesSubmenu");
+
+  if (!trigger || !closeButton || !backdrop || !menu) return;
+
+  function openMobileMenu() {
+    document.body.classList.add("mobile-menu-open");
+    menu.classList.add("is-open");
+    backdrop.classList.add("is-visible");
+    menu.setAttribute("aria-hidden", "false");
+    trigger.setAttribute("aria-expanded", "true");
+  }
+
+  function closeMobileMenu() {
+    document.body.classList.remove("mobile-menu-open");
+    menu.classList.remove("is-open");
+    backdrop.classList.remove("is-visible");
+    menu.setAttribute("aria-hidden", "true");
+    trigger.setAttribute("aria-expanded", "false");
+  }
+
+  trigger.addEventListener("click", openMobileMenu);
+  closeButton.addEventListener("click", closeMobileMenu);
+  backdrop.addEventListener("click", closeMobileMenu);
+
+  menu.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener("click", closeMobileMenu);
+  });
+
+  menu.querySelectorAll('a[href^="/"]').forEach((link) => {
+    link.addEventListener("click", closeMobileMenu);
+  });
+
+  servicesToggle?.addEventListener("click", () => {
+    const expanded = servicesToggle.getAttribute("aria-expanded") === "true";
+    servicesToggle.setAttribute("aria-expanded", String(!expanded));
+    servicesSubmenu?.classList.toggle("is-expanded", !expanded);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMobileMenu();
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 760) closeMobileMenu();
+  });
+})();
 </script>
 
 </body>
