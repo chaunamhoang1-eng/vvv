@@ -12,6 +12,10 @@ import {
   browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
 
+// =========================================
+// FIREBASE CONFIGURATION
+// =========================================
+
 const firebaseConfig = {
   apiKey: "AIzaSyAbvVgUW6H3sJBY3Sng7JSCzyBFN1PxrnQ",
   authDomain: "login-98c26.firebaseapp.com",
@@ -122,9 +126,17 @@ const SUPPORTED_LANGUAGES = {
 };
 
 let currentLanguage = "en";
-let translationCache = JSON.parse(
-  localStorage.getItem("plagx_translation_cache") || "{}"
-);
+
+let translationCache = {};
+
+try {
+  translationCache = JSON.parse(
+    localStorage.getItem("plagx_translation_cache") || "{}"
+  );
+} catch (error) {
+  console.warn("Translation cache could not be loaded.");
+  translationCache = {};
+}
 
 const originalTextNodes = new Map();
 
@@ -139,7 +151,9 @@ function getOriginalText(node) {
 function shouldTranslateNode(node) {
   const parent = node.parentElement;
 
-  if (!parent || !node.textContent.trim()) return false;
+  if (!parent || !node.textContent.trim()) {
+    return false;
+  }
 
   if (parent.closest(
     "script, style, noscript, textarea, input, select, option, code, pre, svg"
@@ -151,7 +165,7 @@ function shouldTranslateNode(node) {
     "#profileEmail, #profileName, #profileAvatar, " +
     "#dropdownAvatar, #userName, #activityList, " +
     "#creditCount, #creditRing, #humanizerWordsRemaining, " +
-    "#humanizerPercentage"
+    "#humanizerPercentage, #languagePicker"
   )) {
     return false;
   }
@@ -269,6 +283,10 @@ async function translateDashboard(language) {
   }
 }
 
+// =========================================
+// HIDDEN LANGUAGE SELECTOR
+// =========================================
+
 function setupLanguageSelector() {
   const selector = $("languageSelect");
 
@@ -281,6 +299,13 @@ function setupLanguageSelector() {
     localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en";
 
   selector.value = savedLanguage;
+
+  // Prevent duplicate listeners.
+  if (selector.dataset.translationInitialized === "true") {
+    return;
+  }
+
+  selector.dataset.translationInitialized = "true";
 
   selector.addEventListener("change", async () => {
     const selectedLanguage = selector.value;
@@ -297,11 +322,144 @@ function setupLanguageSelector() {
 }
 
 // =========================================
+// CUSTOM LANGUAGE DROPDOWN
+// =========================================
+
+function setupCustomLanguageMenu() {
+  const picker = $("languagePicker");
+  const trigger = $("languageTrigger");
+  const menu = $("languageMenu");
+  const selector = $("languageSelect");
+  const selectedLabel = $("selectedLanguage");
+
+  if (!picker || !trigger || !menu || !selector || !selectedLabel) {
+    console.error(
+      "Language dropdown elements missing. Check dashboard1.html IDs."
+    );
+    return;
+  }
+
+  // Prevent duplicate event listeners.
+  if (picker.dataset.initialized === "true") {
+    return;
+  }
+
+  picker.dataset.initialized = "true";
+
+  const languageNames = {
+    en: "US English",
+    hi: "IN हिन्दी",
+    es: "ES Español",
+    fr: "FR Français",
+    de: "DE Deutsch",
+    pt: "BR Português",
+    "zh-CN": "CN 简体中文",
+    "zh-TW": "TW 繁體中文",
+    it: "IT Italiano",
+    ja: "JA 日本語",
+    ko: "KO 한국어",
+    ru: "RU Русский",
+    ar: "AR العربية",
+    nl: "NL Nederlands",
+    tr: "TR Türkçe",
+    bn: "BD বাংলা"
+  };
+
+  function updateMenu(language) {
+    selectedLabel.textContent =
+      languageNames[language] || "US English";
+
+    menu.querySelectorAll("button[data-lang]").forEach(button => {
+      const selected = button.dataset.lang === language;
+
+      button.classList.toggle("selected", selected);
+
+      button.setAttribute(
+        "aria-pressed",
+        String(selected)
+      );
+    });
+  }
+
+  function openMenu() {
+    menu.hidden = false;
+    menu.style.display = "block";
+
+    trigger.setAttribute("aria-expanded", "true");
+  }
+
+  function closeMenu() {
+    menu.hidden = true;
+    menu.style.display = "none";
+
+    trigger.setAttribute("aria-expanded", "false");
+  }
+
+  // OPEN / CLOSE LANGUAGE MENU
+  trigger.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (menu.hidden || menu.style.display === "none") {
+      openMenu();
+    } else {
+      closeMenu();
+    }
+  });
+
+  // LANGUAGE SELECTION
+  menu.querySelectorAll("button[data-lang]").forEach(button => {
+    button.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+
+      const language = button.dataset.lang;
+
+      if (!SUPPORTED_LANGUAGES[language]) {
+        return;
+      }
+
+      selector.value = language;
+
+      updateMenu(language);
+      closeMenu();
+
+      // Trigger existing translation system.
+      selector.dispatchEvent(
+        new Event("change", { bubbles: true })
+      );
+    });
+  });
+
+  // CLOSE WHEN CLICKING OUTSIDE
+  document.addEventListener("click", event => {
+    if (!picker.contains(event.target)) {
+      closeMenu();
+    }
+  });
+
+  // CLOSE WITH ESCAPE
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeMenu();
+    }
+  });
+
+  // RESTORE SAVED LANGUAGE
+  const savedLanguage =
+    localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en";
+
+  selector.value = savedLanguage;
+
+  updateMenu(savedLanguage);
+  closeMenu();
+}
+
+// =========================================
 // PROFILE: AVATAR, EMAIL AND DROPDOWN
 // =========================================
 
 function setProfile(user) {
-
   const email = user.email || "No email available";
 
   // Avatar uses the first letter of the email.
@@ -333,10 +491,11 @@ function setProfile(user) {
   );
 }
 
+// =========================================
 // CLOSE PROFILE DROPDOWN
+// =========================================
 
 function closeProfileDropdown() {
-
   const wrapper = $("navProfile");
   const trigger = $("profileTrigger");
 
@@ -349,10 +508,11 @@ function closeProfileDropdown() {
   }
 }
 
+// =========================================
 // SETUP PROFILE DROPDOWN
+// =========================================
 
 function setupProfileDropdown() {
-
   const trigger = $("profileTrigger");
   const dropdown = $("profileDropdown");
   const wrapper = $("navProfile");
@@ -366,7 +526,7 @@ function setupProfileDropdown() {
   }
 
   // Remove hidden attribute.
-  // Visibility is controlled by the CSS .open class.
+  // Visibility is controlled by CSS .open class.
   dropdown.hidden = false;
 
   wrapper.classList.remove("open");
@@ -374,9 +534,7 @@ function setupProfileDropdown() {
   trigger.setAttribute("aria-expanded", "false");
 
   // OPEN / CLOSE MENU
-
   trigger.addEventListener("click", event => {
-
     event.preventDefault();
     event.stopPropagation();
 
@@ -386,46 +544,34 @@ function setupProfileDropdown() {
       "aria-expanded",
       String(isOpen)
     );
-
   });
 
   // Prevent clicks inside dropdown from closing it.
-
   dropdown.addEventListener("click", event => {
     event.stopPropagation();
   });
 
   // CLOSE WHEN CLICKING OUTSIDE
-
   document.addEventListener("click", event => {
-
     if (!wrapper.contains(event.target)) {
       closeProfileDropdown();
     }
-
   });
 
   // CLOSE WITH ESCAPE KEY
-
   document.addEventListener("keydown", event => {
-
     if (event.key === "Escape") {
       closeProfileDropdown();
     }
-
   });
 
   // SIGN OUT
-
   if (logoutButton) {
-
     logoutButton.addEventListener("click", async event => {
-
       event.preventDefault();
       event.stopPropagation();
 
       try {
-
         logoutButton.disabled = true;
 
         await signOut(auth);
@@ -433,19 +579,14 @@ function setupProfileDropdown() {
         window.location.href = "/login.html";
 
       } catch (error) {
-
         console.error("Logout failed:", error);
 
         logoutButton.disabled = false;
 
         alert("Could not sign out. Please try again.");
-
       }
-
     });
-
   }
-
 }
 
 // =========================================
@@ -453,7 +594,6 @@ function setupProfileDropdown() {
 // =========================================
 
 function updateRing(elementId, percentage, color) {
-
   const ring = $(elementId);
 
   if (!ring) return;
@@ -480,7 +620,6 @@ function updateRing(elementId, percentage, color) {
 // =========================================
 
 function showEmpty(title, message) {
-
   const list = $("activityList");
 
   if (!list) return;
@@ -495,7 +634,6 @@ function showEmpty(title, message) {
 }
 
 function renderActivity() {
-
   const items = activeFilter === "humanizer"
     ? []
     : reports;
@@ -507,7 +645,6 @@ function renderActivity() {
   list.innerHTML = "";
 
   if (!items.length) {
-
     showEmpty(
       activeFilter === "humanizer"
         ? "Humanizer activity"
@@ -529,7 +666,6 @@ function renderActivity() {
   }
 
   items.slice(0, 12).forEach(report => {
-
     const row = document.createElement("a");
 
     row.className = "activity-item";
@@ -570,7 +706,6 @@ function renderActivity() {
     row.append(icon, copy, status);
 
     list.append(row);
-
   });
 
   setText(
@@ -584,9 +719,7 @@ function renderActivity() {
 // =========================================
 
 async function loadUsage() {
-
   try {
-
     const response = await authFetch("/api/user/status");
 
     if (!response.ok) {
@@ -620,7 +753,6 @@ async function loadUsage() {
     );
 
     if (purchasedCredits <= 0) {
-
       setText("creditRing", "0%");
 
       setText(
@@ -635,7 +767,6 @@ async function loadUsage() {
       );
 
     } else {
-
       const percentage = Number.isFinite(Number(usedPercentage))
         ? Math.max(0, Math.min(100, Number(usedPercentage)))
         : 0;
@@ -655,7 +786,6 @@ async function loadUsage() {
         percentage,
         TURNITIN_COLOR
       );
-
     }
 
     // -------- HUMANIZER --------
@@ -684,7 +814,6 @@ async function loadUsage() {
     );
 
     if (purchasedWords <= 0) {
-
       setText("humanizerPercentage", "0%");
 
       setText(
@@ -699,7 +828,6 @@ async function loadUsage() {
       );
 
     } else {
-
       const percentage = Number.isFinite(Number(remainingPercentage))
         ? Math.max(0, Math.min(100, Number(remainingPercentage)))
         : 0;
@@ -719,11 +847,9 @@ async function loadUsage() {
         percentage,
         HUMANIZER_COLOR
       );
-
     }
 
   } catch (error) {
-
     console.warn("Could not load usage:", error);
 
     setText("creditCount", "0");
@@ -753,9 +879,7 @@ async function loadUsage() {
       0,
       HUMANIZER_COLOR
     );
-
   }
-
 }
 
 // =========================================
@@ -763,9 +887,7 @@ async function loadUsage() {
 // =========================================
 
 async function loadReports() {
-
   try {
-
     const response = await authFetch(
       "/api/reports?page=1&limit=12"
     );
@@ -787,7 +909,6 @@ async function loadReports() {
     renderActivity();
 
   } catch (error) {
-
     console.warn(
       "Could not load recent reports:",
       error
@@ -802,9 +923,7 @@ async function loadReports() {
       "activityCount",
       "Could not load reports"
     );
-
   }
-
 }
 
 // =========================================
@@ -812,12 +931,10 @@ async function loadReports() {
 // =========================================
 
 async function loadDashboard() {
-
   await Promise.all([
     loadUsage(),
     loadReports()
   ]);
-
 }
 
 // =========================================
@@ -825,9 +942,7 @@ async function loadDashboard() {
 // =========================================
 
 document.querySelectorAll(".tab").forEach(button => {
-
   button.addEventListener("click", () => {
-
     document.querySelectorAll(".tab").forEach(tab => {
       tab.classList.remove("active");
     });
@@ -837,9 +952,7 @@ document.querySelectorAll(".tab").forEach(button => {
     activeFilter = button.dataset.filter;
 
     renderActivity();
-
   });
-
 });
 
 // =========================================
@@ -847,36 +960,32 @@ document.querySelectorAll(".tab").forEach(button => {
 // =========================================
 
 // Initialize profile dropdown once.
-
 setupProfileDropdown();
 
 // Check Firebase login state.
-
 onAuthStateChanged(auth, async user => {
-
   if (!user) {
-
     window.location.href = "/login.html";
-
     return;
   }
 
   // Populate profile with Firebase user details.
-// Populate profile with Firebase user details.
-setProfile(user);
+  setProfile(user);
 
-// Load dashboard data.
-await loadDashboard();
+  // Load existing dashboard data.
+  await loadDashboard();
 
-// Initialize language selector.
-setupLanguageSelector();
+  // Initialize hidden selector.
+  setupLanguageSelector();
 
-// Restore previously selected language.
-const savedLanguage =
-  localStorage.getItem("plagx_language") || "en";
+  // Initialize visible custom dropdown.
+  setupCustomLanguageMenu();
 
-if (savedLanguage !== "en") {
-  await translateDashboard(savedLanguage);
-}
+  // Restore previously selected language.
+  const savedLanguage =
+    localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en";
 
+  if (savedLanguage !== "en") {
+    await translateDashboard(savedLanguage);
+  }
 });
