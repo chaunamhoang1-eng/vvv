@@ -851,52 +851,44 @@ button, input {
 
 @media(max-width:760px) {
   .login-brand {
+    position: fixed;
     top: 22px;
     left: 22px;
   }
 
-  .login-wrapper {
+  /* Hide the complete left promotional panel */
+  body:not(.forgot-page) .login-wrapper {
     display: flex;
     flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
   }
 
-  .info-panel {
-    min-height: auto;
-    padding: 105px 25px 35px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+  body:not(.forgot-page) .login-wrapper > .info-panel {
+    display: none !important;
   }
 
-  .info-panel h1 {
-    margin-bottom: 28px;
-    font-size: clamp(39px,10vw,54px);
+  /* Login form fills the mobile screen */
+  body:not(.forgot-page) .form-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100vh;
+    padding: 100px 22px 40px;
   }
 
-  .eyebrow {
-    margin-bottom: 24px;
-    font-size: 8px;
+  body:not(.forgot-page) .card-3d {
+    width: 100%;
+    max-width: 490px;
+    min-height: 560px;
   }
 
-  .benefit-list {
-    gap: 17px;
+  body:not(.forgot-page) .card-face {
+    min-height: 560px;
   }
 
-  .testimonial {
-    margin-top: 38px;
-  }
-
-  .form-panel {
-    min-height: auto;
-    padding: 48px 22px 65px;
-  }
-
-  .card-3d,
-  .card-face {
-    min-height: 550px;
-  }
-
-  /* Forgot page mobile layout */
-
+  /* Forgot-password page mobile layout */
   .forgot-page .login-wrapper {
     display: flex;
     flex-direction: column;
@@ -938,34 +930,24 @@ button, input {
 ========================================= */
 
 @media(max-width:480px) {
-  .info-panel {
-    padding-left: 21px;
-    padding-right: 21px;
+  body:not(.forgot-page) .form-panel {
+    padding: 90px 16px 30px;
   }
 
-  .info-panel h1 {
-    letter-spacing: -1.8px;
-  }
-
-  .form-panel {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-
-  .card-face h2 {
+  body:not(.forgot-page) .card-face h2 {
     font-size: 30px;
   }
 
-  .desc {
+  body:not(.forgot-page) .desc {
     margin-bottom: 27px;
     font-size: 13px;
   }
 
-  .card-face form {
+  body:not(.forgot-page) .card-face form {
     padding: 24px 19px;
   }
 
-  .remember-row {
+  body:not(.forgot-page) .remember-row {
     align-items: flex-start;
     font-size: 11px;
   }
@@ -976,7 +958,6 @@ button, input {
   }
 
   /* Forgot page small mobile */
-
   .forgot-page .info-panel {
     padding-left: 21px;
     padding-right: 21px;
