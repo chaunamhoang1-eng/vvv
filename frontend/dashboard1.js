@@ -74,7 +74,10 @@ function formatPercentage(value) {
 
 function setText(id, value) {
   const element = $(id);
-  if (element) element.textContent = value;
+
+  if (element) {
+    element.textContent = value;
+  }
 }
 
 async function authFetch(url) {
@@ -98,9 +101,10 @@ async function authFetch(url) {
 // =========================================
 
 function setProfile(user) {
+
   const email = user.email || "No email available";
 
-  // Use the first letter of the login email.
+  // Avatar uses the first letter of the email.
   const firstLetter = user.email
     ? user.email.trim().charAt(0).toUpperCase()
     : "U";
@@ -109,86 +113,139 @@ function setProfile(user) {
   setText("dropdownAvatar", firstLetter);
   setText("profileEmail", email);
 
-  // Welcome message uses display name when available.
+  // Use Firebase display name when available.
   const displayName = user.displayName
+    ? user.displayName.trim()
+    : email !== "No email available"
+      ? email.split("@")[0]
+      : "My Account";
+
+  setText("profileName", displayName);
+
+  // Welcome message.
+  const firstName = user.displayName
     ? user.displayName.trim().split(/\s+/)[0]
     : "";
 
   setText(
     "userName",
-    displayName ? `, ${displayName}` : ""
+    firstName ? `, ${firstName}` : ""
   );
 }
 
+// CLOSE PROFILE DROPDOWN
+
 function closeProfileDropdown() {
-  const dropdown = $("profileDropdown");
+
+  const wrapper = $("navProfile");
   const trigger = $("profileTrigger");
 
-  if (dropdown) dropdown.hidden = true;
+  if (wrapper) {
+    wrapper.classList.remove("open");
+  }
 
   if (trigger) {
     trigger.setAttribute("aria-expanded", "false");
   }
 }
 
+// SETUP PROFILE DROPDOWN
+
 function setupProfileDropdown() {
+
   const trigger = $("profileTrigger");
   const dropdown = $("profileDropdown");
   const wrapper = $("navProfile");
   const logoutButton = $("profileLogout");
 
-  if (trigger && dropdown && wrapper) {
-
-    // Open / close dropdown.
-    trigger.addEventListener("click", event => {
-      event.preventDefault();
-      event.stopPropagation();
-
-      const isOpen = !dropdown.hidden;
-
-      dropdown.hidden = isOpen;
-
-      trigger.setAttribute(
-        "aria-expanded",
-        String(!isOpen)
-      );
-    });
-
-    // Clicking inside dropdown should not close it.
-    dropdown.addEventListener("click", event => {
-      event.stopPropagation();
-    });
-
-    // Close when clicking outside.
-    document.addEventListener("click", event => {
-      if (!wrapper.contains(event.target)) {
-        closeProfileDropdown();
-      }
-    });
-
-    // Close with Escape key.
-    document.addEventListener("keydown", event => {
-      if (event.key === "Escape") {
-        closeProfileDropdown();
-      }
-    });
+  if (!trigger || !dropdown || !wrapper) {
+    console.error(
+      "Profile dropdown elements not found. Check dashboard1.html."
+    );
+    return;
   }
 
-  // Sign out.
+  // Remove hidden attribute.
+  // Visibility is controlled by the CSS .open class.
+  dropdown.hidden = false;
+
+  wrapper.classList.remove("open");
+
+  trigger.setAttribute("aria-expanded", "false");
+
+  // OPEN / CLOSE MENU
+
+  trigger.addEventListener("click", event => {
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const isOpen = wrapper.classList.toggle("open");
+
+    trigger.setAttribute(
+      "aria-expanded",
+      String(isOpen)
+    );
+
+  });
+
+  // Prevent clicks inside dropdown from closing it.
+
+  dropdown.addEventListener("click", event => {
+    event.stopPropagation();
+  });
+
+  // CLOSE WHEN CLICKING OUTSIDE
+
+  document.addEventListener("click", event => {
+
+    if (!wrapper.contains(event.target)) {
+      closeProfileDropdown();
+    }
+
+  });
+
+  // CLOSE WITH ESCAPE KEY
+
+  document.addEventListener("keydown", event => {
+
+    if (event.key === "Escape") {
+      closeProfileDropdown();
+    }
+
+  });
+
+  // SIGN OUT
+
   if (logoutButton) {
+
     logoutButton.addEventListener("click", async event => {
+
       event.preventDefault();
       event.stopPropagation();
 
       try {
+
+        logoutButton.disabled = true;
+
         await signOut(auth);
+
         window.location.href = "/login.html";
+
       } catch (error) {
+
         console.error("Logout failed:", error);
+
+        logoutButton.disabled = false;
+
         alert("Could not sign out. Please try again.");
+
       }
+
     });
+
   }
+
 }
 
 // =========================================
@@ -196,6 +253,7 @@ function setupProfileDropdown() {
 // =========================================
 
 function updateRing(elementId, percentage, color) {
+
   const ring = $(elementId);
 
   if (!ring) return;
@@ -222,7 +280,9 @@ function updateRing(elementId, percentage, color) {
 // =========================================
 
 function showEmpty(title, message) {
+
   const list = $("activityList");
+
   if (!list) return;
 
   list.innerHTML = `
@@ -235,6 +295,7 @@ function showEmpty(title, message) {
 }
 
 function renderActivity() {
+
   const items = activeFilter === "humanizer"
     ? []
     : reports;
@@ -246,6 +307,7 @@ function renderActivity() {
   list.innerHTML = "";
 
   if (!items.length) {
+
     showEmpty(
       activeFilter === "humanizer"
         ? "Humanizer activity"
@@ -267,16 +329,19 @@ function renderActivity() {
   }
 
   items.slice(0, 12).forEach(report => {
+
     const row = document.createElement("a");
 
     row.className = "activity-item";
     row.href = "/dashboard.html";
 
     const icon = document.createElement("span");
+
     icon.className = "activity-icon";
     icon.textContent = "↗";
 
     const copy = document.createElement("span");
+
     copy.className = "activity-copy";
 
     const name = document.createElement("b");
@@ -287,6 +352,7 @@ function renderActivity() {
       "Turnitin document";
 
     const date = document.createElement("small");
+
     date.textContent = dateLabel(report.createdAt);
 
     copy.append(name, date);
@@ -304,6 +370,7 @@ function renderActivity() {
     row.append(icon, copy, status);
 
     list.append(row);
+
   });
 
   setText(
@@ -317,7 +384,9 @@ function renderActivity() {
 // =========================================
 
 async function loadUsage() {
+
   try {
+
     const response = await authFetch("/api/user/status");
 
     if (!response.ok) {
@@ -351,7 +420,7 @@ async function loadUsage() {
     );
 
     if (purchasedCredits <= 0) {
-      // No purchase: display 0%.
+
       setText("creditRing", "0%");
 
       setText(
@@ -366,6 +435,7 @@ async function loadUsage() {
       );
 
     } else {
+
       const percentage = Number.isFinite(Number(usedPercentage))
         ? Math.max(0, Math.min(100, Number(usedPercentage)))
         : 0;
@@ -385,6 +455,7 @@ async function loadUsage() {
         percentage,
         TURNITIN_COLOR
       );
+
     }
 
     // -------- HUMANIZER --------
@@ -413,7 +484,7 @@ async function loadUsage() {
     );
 
     if (purchasedWords <= 0) {
-      // No purchase: display 0%.
+
       setText("humanizerPercentage", "0%");
 
       setText(
@@ -428,6 +499,7 @@ async function loadUsage() {
       );
 
     } else {
+
       const percentage = Number.isFinite(Number(remainingPercentage))
         ? Math.max(0, Math.min(100, Number(remainingPercentage)))
         : 0;
@@ -447,9 +519,11 @@ async function loadUsage() {
         percentage,
         HUMANIZER_COLOR
       );
+
     }
 
   } catch (error) {
+
     console.warn("Could not load usage:", error);
 
     setText("creditCount", "0");
@@ -479,7 +553,9 @@ async function loadUsage() {
       0,
       HUMANIZER_COLOR
     );
+
   }
+
 }
 
 // =========================================
@@ -487,7 +563,9 @@ async function loadUsage() {
 // =========================================
 
 async function loadReports() {
+
   try {
+
     const response = await authFetch(
       "/api/reports?page=1&limit=12"
     );
@@ -509,6 +587,7 @@ async function loadReports() {
     renderActivity();
 
   } catch (error) {
+
     console.warn(
       "Could not load recent reports:",
       error
@@ -523,7 +602,9 @@ async function loadReports() {
       "activityCount",
       "Could not load reports"
     );
+
   }
+
 }
 
 // =========================================
@@ -531,10 +612,12 @@ async function loadReports() {
 // =========================================
 
 async function loadDashboard() {
+
   await Promise.all([
     loadUsage(),
     loadReports()
   ]);
+
 }
 
 // =========================================
@@ -542,6 +625,7 @@ async function loadDashboard() {
 // =========================================
 
 document.querySelectorAll(".tab").forEach(button => {
+
   button.addEventListener("click", () => {
 
     document.querySelectorAll(".tab").forEach(tab => {
@@ -553,23 +637,36 @@ document.querySelectorAll(".tab").forEach(button => {
     activeFilter = button.dataset.filter;
 
     renderActivity();
+
   });
+
 });
 
 // =========================================
 // AUTHENTICATION
 // =========================================
 
+// Initialize profile dropdown once.
+
 setupProfileDropdown();
 
+// Check Firebase login state.
+
 onAuthStateChanged(auth, async user => {
+
   if (!user) {
+
     window.location.href = "/login.html";
+
     return;
   }
 
-  // Correct function name: setProfile, not updateProfile.
+  // Populate profile with Firebase user details.
+
   setProfile(user);
 
+  // Load dashboard data.
+
   await loadDashboard();
+
 });
