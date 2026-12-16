@@ -1,136 +1,298 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08090d">
+
   <title>PlagX Dashboard</title>
+
   <link rel="stylesheet" href="/dashboard1.css">
   <script type="module" src="/dashboard1.js"></script>
 </head>
 
 <body>
+
+  <!-- ================= HEADER ================= -->
+
   <header class="topbar">
+
+    <!-- BRAND -->
     <a class="brand" href="/dashboard1.html">
       <span class="brand-mark">P</span>
       <span class="brand-name">plagx</span>
       <span class="brand-muted">detector</span>
     </a>
 
+    <!-- MAIN NAVIGATION -->
     <nav class="topnav" aria-label="Main navigation">
-      <a class="nav-icon active" href="/dashboard1.html"
-         title="Dashboard" aria-label="Dashboard">⌂</a>
 
-      <a class="nav-icon turnitin-icon" href="/dashboard.html"
-         title="Turnitin Reports" aria-label="Turnitin Reports">↗</a>
+      <a class="nav-icon active"
+         href="/dashboard1.html"
+         title="Dashboard"
+         aria-label="Dashboard">
+        ⌂
+      </a>
 
-      <a class="nav-icon humanizer-icon" href="/humanize"
-         title="Humanizer" aria-label="Humanizer">
+      <a class="nav-icon turnitin-icon"
+         href="/dashboard.html"
+         title="Turnitin Reports"
+         aria-label="Turnitin Reports">
+        ↗
+      </a>
+
+      <a class="nav-icon humanizer-icon"
+         href="/humanize"
+         title="Humanizer"
+         aria-label="Humanizer">
         <span class="humanizer-orb">✦</span>
       </a>
 
-      <a class="nav-icon" href="/purchase-history.html"
-         title="Purchase History" aria-label="Purchase History">◷</a>
+      <a class="nav-icon"
+         href="/purchase-history.html"
+         title="Purchase History"
+         aria-label="Purchase History">
+        ◷
+      </a>
 
-      <a class="nav-icon" href="/referrals.html"
-         title="Refer & Earn" aria-label="Refer and Earn">♧</a>
+      <a class="nav-icon"
+         href="/referrals.html"
+         title="Refer & Earn"
+         aria-label="Refer and Earn">
+        ♧
+      </a>
+
     </nav>
 
+    <!-- RIGHT ACTIONS -->
     <div class="top-actions">
+
       <a class="small-action"
          href="/purchase-history.html"
-         title="Purchase history">◷</a>
+         title="Purchase history"
+         aria-label="Purchase history">
+        ◷
+      </a>
 
-      <!-- PROFILE -->
+      <!-- ================= PROFILE ================= -->
+
       <div class="nav-profile" id="navProfile">
 
+        <!-- PROFILE AVATAR BUTTON -->
         <button
           class="avatar profile-trigger"
           id="profileTrigger"
           type="button"
+          title="My Account"
           aria-label="Open profile menu"
           aria-expanded="false"
           aria-controls="profileDropdown">
 
           <span id="profileAvatar">U</span>
+
         </button>
 
+        <!-- PROFILE DROPDOWN -->
         <div
           class="profile-dropdown"
           id="profileDropdown"
           hidden>
 
+          <!-- USER INFORMATION -->
           <div class="profile-user-info">
-            <div class="profile-dropdown-avatar" id="dropdownAvatar">
+
+            <div
+              class="profile-dropdown-avatar"
+              id="dropdownAvatar">
               U
             </div>
 
             <div class="profile-user-details">
-              <strong>My Account</strong>
-              <span id="profileEmail">Loading email...</span>
+
+              <strong id="profileName">
+                My Account
+              </strong>
+
+              <span id="profileEmail">
+                Loading email...
+              </span>
+
+              <span class="profile-plan">
+                STUDY PASS+
+              </span>
+
             </div>
+
           </div>
 
           <div class="profile-divider"></div>
 
+          <!-- PROFILE MENU -->
+          <div class="profile-menu">
+
+            <!-- RESELLER -->
+            <a href="/reseller.html"
+               class="profile-menu-item">
+
+              <span class="profile-menu-icon">♙</span>
+              <span>Reseller</span>
+
+            </a>
+
+            <!-- WHAT'S NEW -->
+            <a href="/whats-new.html"
+               class="profile-menu-item">
+
+              <span class="profile-menu-icon">✧</span>
+              <span>What's new</span>
+
+            </a>
+
+            <!-- SYSTEM STATUS -->
+            <a href="/status.html"
+               class="profile-menu-item">
+
+              <span class="profile-menu-icon">⌁</span>
+              <span>System status</span>
+
+              <span
+                class="status-indicator"
+                title="Operational">
+              </span>
+
+            </a>
+
+            <!-- DEVELOPER API -->
+            <a href="/developer-api.html"
+               class="profile-menu-item">
+
+              <span class="profile-menu-icon">&lt;/&gt;</span>
+              <span>Developer API</span>
+
+            </a>
+
+            <!-- CONTACT SUPPORT -->
+            <a href="mailto:support@plagxdetector.com"
+               class="profile-menu-item">
+
+              <span class="profile-menu-icon">◎</span>
+              <span>Contact support</span>
+
+            </a>
+
+          </div>
+
+          <div class="profile-divider"></div>
+
+          <!-- SIGN OUT -->
           <button
             class="profile-logout"
             id="profileLogout"
             type="button">
 
-            <span>↪</span>
-            <span>Sign out</span>
+            <span class="profile-menu-icon">⇥</span>
+            <span>Sign Out</span>
+
           </button>
+
         </div>
+
       </div>
+
     </div>
+
   </header>
 
+
+  <!-- ================= MAIN DASHBOARD ================= -->
+
   <main class="page">
+
+    <!-- PAGE LABEL -->
     <div class="eyebrow">
-      <span></span> DASHBOARD
+      <span></span>
+      DASHBOARD
     </div>
 
+
+    <!-- WELCOME SECTION -->
     <div class="welcome-row">
+
       <div>
-        <h1>Welcome back<span id="userName"></span>.</h1>
+
+        <h1>
+          Welcome back<span id="userName"></span>.
+        </h1>
+
         <p class="subheading">
           Your workspace for document checks and writing tools.
         </p>
+
       </div>
 
-      <a class="upgrade-link" href="https://unlocks.sell.app/">
+      <a class="upgrade-link"
+         href="https://unlocks.sell.app/">
+
         ＋ Need more usage?
+
       </a>
+
     </div>
+
+
+    <!-- ================= DASHBOARD GRID ================= -->
 
     <section class="overview-grid">
 
-      <!-- USAGE PANEL -->
+
+      <!-- ================= USAGE PANEL ================= -->
+
       <div class="usage-panel panel">
+
+        <!-- PANEL HEADING -->
         <div class="section-heading">
+
           <div>
+
             <h2>Your Usage</h2>
-            <p>Track your available credits and words</p>
+
+            <p>
+              Track your available credits and words
+            </p>
+
           </div>
 
           <a href="https://unlocks.sell.app/"
              class="text-link usage-cta">
+
             <span>♧</span>
             <span>Need More Usage?</span>
+
           </a>
+
         </div>
 
-        <!-- TURNITIN -->
+
+        <!-- TURNITIN USAGE -->
         <a class="usage-card" href="/dashboard.html">
+
           <div class="ring" id="turnitinRing">
+
             <span id="creditRing">0%</span>
+
           </div>
 
           <div class="usage-info">
+
             <div class="service-title">
-              <span class="service-symbol blue">↗</span>
+
+              <span class="service-symbol blue">
+                ↗
+              </span>
+
               Turnitin
+
             </div>
 
             <p>
@@ -141,23 +303,34 @@
             <small id="turnitinUsageText">
               Purchase credits to track usage
             </small>
+
           </div>
 
           <span class="card-arrow">↗</span>
+
         </a>
 
-        <!-- HUMANIZER -->
+
+        <!-- HUMANIZER USAGE -->
         <a class="usage-card" href="/humanize">
-          <div class="ring purple-ring" id="humanizerRing">
+
+          <div class="ring purple-ring"
+               id="humanizerRing">
+
             <span id="humanizerPercentage">0%</span>
+
           </div>
 
           <div class="usage-info">
+
             <div class="service-title">
+
               <span class="service-symbol purple">
                 <span class="mini-orb">✦</span>
               </span>
+
               Humanizer
+
             </div>
 
             <p>
@@ -168,83 +341,177 @@
             <small id="humanizerUsageText">
               Purchase a package to track usage
             </small>
+
           </div>
 
           <span class="card-arrow">↗</span>
+
         </a>
 
-        <div class="services-label">SERVICES</div>
 
+        <!-- SERVICES -->
+        <div class="services-label">
+          SERVICES
+        </div>
+
+
+        <!-- TURNITIN SERVICE -->
         <a class="service-link" href="/dashboard.html">
-          <span class="service-symbol blue">↗</span>
+
+          <span class="service-symbol blue">
+            ↗
+          </span>
+
           <span>
             <b>Turnitin Reports</b>
-            <small>Upload documents and view reports</small>
+            <small>
+              Upload documents and view reports
+            </small>
           </span>
+
           <span class="external">↗</span>
+
         </a>
 
+
+        <!-- HUMANIZER SERVICE -->
         <a class="service-link" href="/humanize">
-          <span class="service-symbol purple">✦</span>
+
+          <span class="service-symbol purple">
+            ✦
+          </span>
+
           <span>
             <b>AI Humanizer</b>
-            <small>Open the text humanizer</small>
+            <small>
+              Open the text humanizer
+            </small>
           </span>
+
           <span class="external">↗</span>
+
         </a>
+
       </div>
 
-      <!-- RECENT ACTIVITY -->
+
+      <!-- ================= RECENT ACTIVITY ================= -->
+
       <div class="activity-panel panel">
+
+        <!-- ACTIVITY HEADING -->
         <div class="section-heading activity-heading">
+
           <div>
+
             <h2>Recent Activity</h2>
-            <p>Your latest Turnitin submissions</p>
+
+            <p>
+              Your latest Turnitin submissions
+            </p>
+
           </div>
 
-          <a href="/dashboard.html" class="outline-btn">
+          <a href="/dashboard.html"
+             class="outline-btn">
             All reports ↗
           </a>
+
         </div>
 
-        <div class="tabs" role="tablist" aria-label="Activity filter">
-          <button class="tab active" data-filter="all" type="button">
-            ◷ <span>All</span>
+
+        <!-- ACTIVITY FILTERS -->
+        <div class="tabs"
+             role="tablist"
+             aria-label="Activity filter">
+
+          <button
+            class="tab active"
+            data-filter="all"
+            type="button">
+
+            ◷
+            <span>All</span>
+
           </button>
 
-          <button class="tab" data-filter="turnitin" type="button">
-            <span class="service-symbol blue">↗</span>
+          <button
+            class="tab"
+            data-filter="turnitin"
+            type="button">
+
+            <span class="service-symbol blue">
+              ↗
+            </span>
+
             <span>Turnitin</span>
+
           </button>
 
-          <button class="tab" data-filter="humanizer" type="button">
-            <span class="service-symbol purple">✦</span>
+          <button
+            class="tab"
+            data-filter="humanizer"
+            type="button">
+
+            <span class="service-symbol purple">
+              ✦
+            </span>
+
             <span>Humanizer</span>
+
           </button>
+
         </div>
 
-        <div id="activityList"
-             class="activity-list"
-             aria-live="polite">
+
+        <!-- ACTIVITY LIST -->
+        <div
+          id="activityList"
+          class="activity-list"
+          aria-live="polite">
+
           <div class="empty-state">
-            <div class="empty-icon">◷</div>
+
+            <div class="empty-icon">
+              ◷
+            </div>
+
             <b>Loading your activity</b>
-            <p>Your recent reports will appear here.</p>
+
+            <p>
+              Your recent reports will appear here.
+            </p>
+
           </div>
+
         </div>
 
+
+        <!-- ACTIVITY FOOTER -->
         <div class="activity-footer">
-          <span id="activityCount">Loading activity…</span>
+
+          <span id="activityCount">
+            Loading activity…
+          </span>
+
           <a href="/dashboard.html">
             Open Turnitin dashboard →
           </a>
+
         </div>
+
       </div>
+
     </section>
+
+
+    <!-- ================= FOOTER ================= -->
 
     <footer>
       PlagX <span>·</span> Your document workspace
     </footer>
+
   </main>
+
 </body>
 </html>
