@@ -30,7 +30,7 @@ import authRoute from "./routes/auth.js";
 import otpRoute from "./routes/otp.js";
 import validateEmailRoute from "./routes/validateEmail.js";
 import turnstileRoute from "./routes/turnstile.js";
-
+import translateRoute from "./routes/translate.js";
 // PLAGIARISM RESULT
 import plagResultRoute from "./routes/plagResult.js";
 
@@ -491,7 +491,10 @@ app.use(
   "/api",
   firebaseAuth
 );
-
+app.use(
+  "/api/translate",
+  translateRoute
+);
 /* ======================================================
    HUMANIZER ROUTES
    FIREBASE AUTH REQUIRED
