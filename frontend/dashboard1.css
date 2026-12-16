@@ -1651,3 +1651,55 @@ footer span {
     width: min(310px, calc(100vw - 24px));
   }
 }
+
+/* =========================================
+   TOP RIGHT LANGUAGE SELECTOR
+========================================= */
+
+.top-language {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 42px;
+  padding: 0 9px;
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.025);
+  flex-shrink: 0;
+}
+
+.language-globe {
+  font-size: 18px;
+  color: #b8becb;
+  line-height: 1;
+}
+
+.top-language select {
+  width: 43px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #f5f5f5;
+  font-size: 13px;
+  cursor: pointer;
+  appearance: none;
+  padding: 5px 0;
+}
+
+.top-language select option {
+  background: #15151b;
+  color: #ffffff;
+}
+
+@media (max-width: 600px) {
+  .top-language {
+    height: 38px;
+    padding: 0 6px;
+  }
+
+  .top-language select {
+    width: 38px;
+    font-size: 12px;
+  }
+}
