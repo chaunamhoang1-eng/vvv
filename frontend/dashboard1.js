@@ -97,6 +97,206 @@ async function authFetch(url) {
 }
 
 // =========================================
+// GLOBAL DASHBOARD TRANSLATION
+// =========================================
+
+const LANGUAGE_STORAGE_KEY = "plagx_language";
+
+const SUPPORTED_LANGUAGES = {
+  en: "English",
+  hi: "Hindi",
+  es: "Spanish",
+  fr: "French",
+  de: "German",
+  pt: "Portuguese",
+  "zh-CN": "Chinese (Simplified)",
+  "zh-TW": "Chinese (Traditional)",
+  it: "Italian",
+  ja: "Japanese",
+  ko: "Korean",
+  ru: "Russian",
+  ar: "Arabic",
+  nl: "Dutch",
+  tr: "Turkish",
+  bn: "Bengali"
+};
+
+let currentLanguage = "en";
+let translationCache = JSON.parse(
+  localStorage.getItem("plagx_translation_cache") || "{}"
+);
+
+const originalTextNodes = new Map();
+
+function getOriginalText(node) {
+  if (!originalTextNodes.has(node)) {
+    originalTextNodes.set(node, node.textContent);
+  }
+
+  return originalTextNodes.get(node);
+}
+
+function shouldTranslateNode(node) {
+  const parent = node.parentElement;
+
+  if (!parent || !node.textContent.trim()) return false;
+
+  if (parent.closest(
+    "script, style, noscript, textarea, input, select, option, code, pre, svg"
+  )) {
+    return false;
+  }
+
+  if (parent.closest(
+    "#profileEmail, #profileName, #profileAvatar, " +
+    "#dropdownAvatar, #userName, #activityList, " +
+    "#creditCount, #creditRing, #humanizerWordsRemaining, " +
+    "#humanizerPercentage"
+  )) {
+    return false;
+  }
+
+  return true;
+}
+
+async function translateText(text, targetLanguage) {
+  if (targetLanguage === "en") return text;
+
+  const cacheKey = `${targetLanguage}:${text}`;
+
+  if (translationCache[cacheKey]) {
+    return translationCache[cacheKey];
+  }
+
+  // API accepts a maximum of 450 UTF-8 bytes.
+  const encoder = new TextEncoder();
+
+  if (encoder.encode(text).length > 450) {
+    return text;
+  }
+
+  const user = auth.currentUser;
+
+  if (!user) return text;
+
+  const token = await user.getIdToken();
+
+  const response = await fetch("/api/translate", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({
+      text,
+      sourceLanguage: "en",
+      targetLanguage
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Translation failed: ${response.status}`);
+  }
+
+  const data = await response.json();
+
+  if (!data.success || !data.translatedText) {
+    throw new Error("Invalid translation response");
+  }
+
+  translationCache[cacheKey] = data.translatedText;
+
+  localStorage.setItem(
+    "plagx_translation_cache",
+    JSON.stringify(translationCache)
+  );
+
+  return data.translatedText;
+}
+
+async function translateDashboard(language) {
+  currentLanguage = language;
+
+  if (language === "en") {
+    for (const [node, original] of originalTextNodes) {
+      if (node.isConnected) {
+        node.textContent = original;
+      }
+    }
+
+    return;
+  }
+
+  const walker = document.createTreeWalker(
+    document.body,
+    NodeFilter.SHOW_TEXT
+  );
+
+  const nodes = [];
+
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+
+    if (shouldTranslateNode(node)) {
+      nodes.push(node);
+    }
+  }
+
+  // Limit concurrent API requests.
+  const batchSize = 4;
+
+  for (let i = 0; i < nodes.length; i += batchSize) {
+    const batch = nodes.slice(i, i + batchSize);
+
+    await Promise.all(
+      batch.map(async node => {
+        try {
+          const original = getOriginalText(node);
+
+          const translated = await translateText(
+            original.trim(),
+            language
+          );
+
+          if (node.isConnected) {
+            node.textContent = translated;
+          }
+        } catch (error) {
+          console.warn("Could not translate text:", error);
+        }
+      })
+    );
+  }
+}
+
+function setupLanguageSelector() {
+  const selector = $("languageSelect");
+
+  if (!selector) {
+    console.warn("Language selector not found in dashboard1.html");
+    return;
+  }
+
+  const savedLanguage =
+    localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en";
+
+  selector.value = savedLanguage;
+
+  selector.addEventListener("change", async () => {
+    const selectedLanguage = selector.value;
+
+    if (!SUPPORTED_LANGUAGES[selectedLanguage]) return;
+
+    localStorage.setItem(
+      LANGUAGE_STORAGE_KEY,
+      selectedLanguage
+    );
+
+    await translateDashboard(selectedLanguage);
+  });
+}
+
+// =========================================
 // PROFILE: AVATAR, EMAIL AND DROPDOWN
 // =========================================
 
@@ -662,11 +862,21 @@ onAuthStateChanged(auth, async user => {
   }
 
   // Populate profile with Firebase user details.
+// Populate profile with Firebase user details.
+setProfile(user);
 
-  setProfile(user);
+// Load dashboard data.
+await loadDashboard();
 
-  // Load dashboard data.
+// Initialize language selector.
+setupLanguageSelector();
 
-  await loadDashboard();
+// Restore previously selected language.
+const savedLanguage =
+  localStorage.getItem("plagx_language") || "en";
+
+if (savedLanguage !== "en") {
+  await translateDashboard(savedLanguage);
+}
 
 });
