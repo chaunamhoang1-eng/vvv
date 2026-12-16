@@ -1362,6 +1362,26 @@ footer span {
 .profile-logout:hover {
   background: rgba(255,255,255,0.06);
 }
+
+/* PROFILE DROPDOWN VISIBILITY FIX */
+
+#navProfile {
+  position: relative;
+  z-index: 1000;
+}
+
+#profileDropdown[hidden] {
+  display: none !important;
+}
+
+#navProfile.open #profileDropdown {
+  display: block;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
 @media(prefers-reduced-motion: reduce) {
   *,
   *::before,
