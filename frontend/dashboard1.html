@@ -89,6 +89,7 @@
       <!-- ================= LANGUAGE SELECTOR ================= -->
 
 <!-- CUSTOM LANGUAGE SELECTOR -->
+<span id="languagePickerHome" aria-hidden="true"></span>
 <div class="language-picker" id="languagePicker">
 
   <button
@@ -371,6 +372,8 @@
 
       <span class="mobile-plan-badge">BASIC</span>
 
+      <div class="mobile-language-container" id="mobileLanguageContainer"></div>
+
       <button
         class="mobile-drawer-close"
         id="mobileDrawerClose"
@@ -430,11 +433,6 @@
     </nav>
 
     <div class="mobile-navigation-footer">
-      <div class="mobile-language-shortcut">
-        <span class="drawer-icon">◎</span>
-        <span>Website language</span>
-        <span class="mobile-language-current" id="mobileDrawerLanguage">US English</span>
-      </div>
       <button class="mobile-signout" id="mobileSignOut" type="button">
         <span class="drawer-icon">⇥</span><span>Sign Out</span>
       </button>
@@ -449,10 +447,31 @@
       const closeButton = document.getElementById("mobileDrawerClose");
       const signOutButton = document.getElementById("mobileSignOut");
       const languagePicker = document.getElementById("languagePicker");
-      const languageLabel = document.getElementById("selectedLanguage");
-      const drawerLanguage = document.getElementById("mobileDrawerLanguage");
+      const languageHome = document.getElementById("languagePickerHome");
+      const languageContainer = document.getElementById("mobileLanguageContainer");
+      const mobileQuery = window.matchMedia("(max-width: 600px)");
 
       if (!drawer || !backdrop || !openButton || !closeButton) return;
+
+      // Move the existing language selector into the drawer on mobile.
+      // Restore it to the desktop header on larger screens.
+      function placeLanguagePicker() {
+        if (!languagePicker || !languageHome || !languageContainer) return;
+
+        if (mobileQuery.matches) {
+          languageContainer.appendChild(languagePicker);
+        } else {
+          languageHome.parentNode.insertBefore(languagePicker, languageHome.nextSibling);
+        }
+      }
+
+      placeLanguagePicker();
+
+      if (mobileQuery.addEventListener) {
+        mobileQuery.addEventListener("change", placeLanguagePicker);
+      } else {
+        mobileQuery.addListener(placeLanguagePicker);
+      }
 
       function openMobileDrawer() {
         drawer.classList.add("is-open");
@@ -484,16 +503,6 @@
       document.addEventListener("keydown", event => {
         if (event.key === "Escape") closeMobileDrawer();
       });
-
-      if (languagePicker) {
-        languagePicker.addEventListener("click", () => {
-          if (drawerLanguage && languageLabel) {
-            window.setTimeout(() => {
-              drawerLanguage.textContent = languageLabel.textContent;
-            }, 0);
-          }
-        });
-      }
 
       if (signOutButton) {
         signOutButton.addEventListener("click", () => {
