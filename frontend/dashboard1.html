@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,7 +7,7 @@
 
   <title>PlagX Dashboard</title>
 
-  <link rel="stylesheet" href="/dashboard1.css">
+  <link rel="stylesheet" href="/dashboard1-mobile.css">
   <script type="module" src="/dashboard1.js"></script>
 </head>
 
@@ -67,6 +66,18 @@
 
     <!-- RIGHT ACTIONS -->
     <div class="top-actions">
+
+      <span class="mobile-plan-badge">BASIC</span>
+
+      <button
+        class="mobile-menu-button"
+        id="mobileMenuButton"
+        type="button"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="mobileNavigation">
+        <span class="hamburger-lines" aria-hidden="true">☰</span>
+      </button>
 
       <a class="small-action"
          href="/purchase-history.html"
@@ -344,6 +355,154 @@
 
   </header>
 
+  <!-- ================= MOBILE NAVIGATION DRAWER ================= -->
+  <div class="mobile-drawer-backdrop" id="mobileDrawerBackdrop" hidden></div>
+
+  <aside
+    class="mobile-navigation"
+    id="mobileNavigation"
+    aria-label="Mobile navigation"
+    aria-hidden="true">
+
+    <div class="mobile-navigation-header">
+      <a class="brand" href="/dashboard1.html" aria-label="PlagX dashboard">
+        <span class="brand-mark">P</span>
+      </a>
+
+      <span class="mobile-plan-badge">BASIC</span>
+
+      <button
+        class="mobile-drawer-close"
+        id="mobileDrawerClose"
+        type="button"
+        aria-label="Close navigation menu">×</button>
+    </div>
+
+    <nav class="mobile-navigation-links">
+      <a class="mobile-navigation-item active" href="/dashboard1.html">
+        <span class="drawer-icon">⌂</span><span>Dashboard</span>
+      </a>
+      <a class="mobile-navigation-item" href="/dashboard.html">
+        <span class="drawer-icon turnitin-drawer-icon">↗</span><span>Turnitin</span>
+      </a>
+      <a class="mobile-navigation-item" href="/humanize">
+        <span class="drawer-icon humanizer-drawer-icon">✦</span><span>Humanizer</span>
+      </a>
+      <a class="mobile-navigation-item" href="/purchase-history.html">
+        <span class="drawer-icon">🎓</span><span>Homework Unlocks</span>
+      </a>
+
+      <div class="mobile-navigation-divider"></div>
+
+      <a class="mobile-navigation-item" href="#">
+        <span class="drawer-icon">⚙</span><span>Account Settings</span>
+      </a>
+      <a class="mobile-navigation-item" href="https://unlocks.sell.app/">
+        <span class="drawer-icon">▤</span><span>Billing</span>
+      </a>
+      <a class="mobile-navigation-item" href="/purchase-history.html">
+        <span class="drawer-icon">◷</span><span>Usage History</span>
+      </a>
+      <a class="mobile-navigation-item" href="/referrals.html">
+        <span class="drawer-icon">♧</span><span>Referrals</span>
+      </a>
+      <a class="mobile-navigation-item" href="/reseller.html">
+        <span class="drawer-icon">♙</span><span>Reseller</span>
+      </a>
+      <a class="mobile-navigation-item" href="/whats-new.html">
+        <span class="drawer-icon">✧</span><span>What's new</span>
+      </a>
+      <a class="mobile-navigation-item" href="/status.html">
+        <span class="drawer-icon">⌁</span><span>System status</span>
+      </a>
+      <a class="mobile-navigation-item" href="/developer-api.html">
+        <span class="drawer-icon">&lt;/&gt;</span><span>Developer API</span>
+      </a>
+
+      <div class="mobile-navigation-divider"></div>
+
+      <a class="mobile-navigation-item" href="mailto:support@plagxdetector.com">
+        <span class="drawer-icon">◎</span><span>Contact support</span>
+      </a>
+      <a class="mobile-navigation-item" href="#">
+        <span class="drawer-icon">ⓘ</span><span>Show tutorial</span>
+      </a>
+    </nav>
+
+    <div class="mobile-navigation-footer">
+      <div class="mobile-language-shortcut">
+        <span class="drawer-icon">◎</span>
+        <span>Website language</span>
+        <span class="mobile-language-current" id="mobileDrawerLanguage">US English</span>
+      </div>
+      <button class="mobile-signout" id="mobileSignOut" type="button">
+        <span class="drawer-icon">⇥</span><span>Sign Out</span>
+      </button>
+    </div>
+  </aside>
+
+  <script>
+    (() => {
+      const drawer = document.getElementById("mobileNavigation");
+      const backdrop = document.getElementById("mobileDrawerBackdrop");
+      const openButton = document.getElementById("mobileMenuButton");
+      const closeButton = document.getElementById("mobileDrawerClose");
+      const signOutButton = document.getElementById("mobileSignOut");
+      const languagePicker = document.getElementById("languagePicker");
+      const languageLabel = document.getElementById("selectedLanguage");
+      const drawerLanguage = document.getElementById("mobileDrawerLanguage");
+
+      if (!drawer || !backdrop || !openButton || !closeButton) return;
+
+      function openMobileDrawer() {
+        drawer.classList.add("is-open");
+        backdrop.hidden = false;
+        document.body.classList.add("mobile-drawer-open");
+        drawer.setAttribute("aria-hidden", "false");
+        openButton.setAttribute("aria-expanded", "true");
+        if (drawerLanguage && languageLabel) {
+          drawerLanguage.textContent = languageLabel.textContent;
+        }
+      }
+
+      function closeMobileDrawer() {
+        drawer.classList.remove("is-open");
+        backdrop.hidden = true;
+        document.body.classList.remove("mobile-drawer-open");
+        drawer.setAttribute("aria-hidden", "true");
+        openButton.setAttribute("aria-expanded", "false");
+      }
+
+      openButton.addEventListener("click", openMobileDrawer);
+      closeButton.addEventListener("click", closeMobileDrawer);
+      backdrop.addEventListener("click", closeMobileDrawer);
+
+      drawer.querySelectorAll("a").forEach(link => {
+        link.addEventListener("click", closeMobileDrawer);
+      });
+
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeMobileDrawer();
+      });
+
+      if (languagePicker) {
+        languagePicker.addEventListener("click", () => {
+          if (drawerLanguage && languageLabel) {
+            window.setTimeout(() => {
+              drawerLanguage.textContent = languageLabel.textContent;
+            }, 0);
+          }
+        });
+      }
+
+      if (signOutButton) {
+        signOutButton.addEventListener("click", () => {
+          const existingLogout = document.getElementById("profileLogout");
+          if (existingLogout) existingLogout.click();
+        });
+      }
+    })();
+  </script>
 
   <!-- ================= MAIN DASHBOARD ================= -->
 
