@@ -996,6 +996,72 @@ button, input {
    REDUCED MOTION
 ========================================= */
 
+/* =========================================
+   FIX: HIDE LEFT PANEL ON ALL MOBILE AUTH PAGES
+========================================= */
+
+@media screen and (max-width: 760px) {
+
+  /* Hide left promotional panel on login AND forgot password */
+  .login-wrapper > .info-panel,
+  .forgot-page .info-panel {
+    display: none !important;
+  }
+
+  /* Login page */
+  .login-wrapper {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100vh;
+  }
+
+  .form-panel {
+    width: 100%;
+    min-height: 100vh;
+    padding: 100px 22px 40px;
+  }
+
+  /* Forgot password page */
+  .forgot-page .login-wrapper {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  .forgot-page .forgot-form-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100vh;
+    padding: 100px 22px 40px;
+    overflow: visible;
+  }
+
+  /* Keep PlagX logo visible */
+  .login-brand,
+  .forgot-brand {
+    position: fixed;
+    top: 22px;
+    left: 22px;
+    z-index: 1000;
+  }
+}
+
+@media screen and (max-width: 480px) {
+
+  .form-panel,
+  .forgot-page .forgot-form-panel {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .forgot-card {
+    width: 100%;
+  }
+}
+
 @media(prefers-reduced-motion:reduce) {
   *,
   *::before,
