@@ -1714,3 +1714,131 @@ footer span {
   }
 }
 
+/* =========================================
+   STUDYSOLUTIONS STYLE LANGUAGE MENU
+========================================= */
+
+.language-picker {
+  position: relative;
+  flex-shrink: 0;
+  z-index: 1000;
+}
+
+.language-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 100px;
+  height: 42px;
+  padding: 0 12px;
+  color: #f5f5f7;
+  background: #111116;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.language-globe {
+  font-size: 19px;
+  color: #b8b8c5;
+}
+
+.language-chevron {
+  color: #a78bfa;
+  font-size: 17px;
+}
+
+.language-menu {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  width: 235px;
+  max-height: 400px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 5px;
+  background: #17171c;
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 12px;
+  box-shadow: 0 15px 45px rgba(0,0,0,.55);
+  scrollbar-width: auto;
+  scrollbar-color: #ffffff #33333a;
+}
+
+.language-menu[hidden] {
+  display: none;
+}
+
+.language-menu::-webkit-scrollbar {
+  width: 10px;
+}
+
+.language-menu::-webkit-scrollbar-track {
+  background: #33333a;
+  border-radius: 10px;
+}
+
+.language-menu::-webkit-scrollbar-thumb {
+  background: #ffffff;
+  border: 2px solid #33333a;
+  border-radius: 10px;
+}
+
+.language-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  color: #f2f2f5;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.language-menu button:hover {
+  background: #28252f;
+}
+
+.language-menu button.selected {
+  background: #292333;
+  color: #c4b5fd;
+}
+
+.lang-code {
+  min-width: 23px;
+  color: #c0c0cc;
+  font-size: 12px;
+  letter-spacing: .5px;
+}
+
+.lang-check {
+  margin-left: auto;
+  color: #a78bfa;
+  font-size: 17px;
+}
+
+.language-menu button.selected .lang-check::after {
+  content: "✓";
+}
+
+@media(max-width: 600px) {
+  .language-trigger {
+    min-width: 85px;
+    height: 38px;
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .language-menu {
+    width: 215px;
+    max-height: 350px;
+  }
+}
+
