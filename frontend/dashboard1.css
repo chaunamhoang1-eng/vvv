@@ -1656,13 +1656,19 @@ footer span {
    TOP RIGHT LANGUAGE SELECTOR
 ========================================= */
 
+
+/* =========================================
+   TOP RIGHT LANGUAGE SELECTOR
+========================================= */
+
 .top-language {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 7px;
   height: 42px;
-  padding: 0 9px;
+  min-width: 105px;
+  padding: 0 10px;
   border: 1px solid rgba(255,255,255,0.09);
   border-radius: 12px;
   background: rgba(255,255,255,0.025);
@@ -1673,18 +1679,20 @@ footer span {
   font-size: 18px;
   color: #b8becb;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .top-language select {
-  width: 43px;
+  width: 65px;
+  min-width: 65px;
   border: none;
   outline: none;
   background: transparent;
   color: #f5f5f5;
   font-size: 13px;
   cursor: pointer;
-  appearance: none;
   padding: 5px 0;
+  appearance: auto;
 }
 
 .top-language select option {
@@ -1694,12 +1702,15 @@ footer span {
 
 @media (max-width: 600px) {
   .top-language {
+    min-width: 85px;
     height: 38px;
-    padding: 0 6px;
+    padding: 0 7px;
   }
 
   .top-language select {
-    width: 38px;
+    width: 52px;
+    min-width: 52px;
     font-size: 12px;
   }
 }
+
