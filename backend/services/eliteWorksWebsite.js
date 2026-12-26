@@ -196,17 +196,33 @@ export async function processWebsiteEliteWorks(orderId) {
     } else {
       check = await submitCheck(order);
 
-      // Persist the provider ID immediately. Never submit a fresh check after this.
-      await Order.updateOne(
-        { _id: order._id, processing: true },
-        {
-          $set: {
-            providerCheckId: check.id,
-            providerStatus: check.status || "processing",
-            processingStartedAt: new Date()
-          }
-        }
-      );
+const checkId = check?.id;
+
+if (!checkId) {
+  throw new Error(
+    "EliteWorks has not returned a check ID. Will retry using the same idempotency key."
+  );
+}
+
+// Save the ID immediately and verify MongoDB accepted the update.
+const saved = await Order.updateOne(
+  { _id: order._id, processing: true },
+  {
+    $set: {
+      providerCheckId: checkId,
+      providerStatus: check.status || "processing",
+      processingStartedAt: new Date()
+    }
+  }
+);
+
+if (saved.matchedCount !== 1) {
+  throw new Error("Could not save EliteWorks check ID to website order");
+}
+
+// IMPORTANT: update the in-memory order too.
+order.providerCheckId = checkId;
+order.providerStatus = check.status || "processing";
     }
 
     for (
