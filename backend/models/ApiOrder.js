@@ -1,3 +1,4 @@
+
 // models/ApiOrder.js
 import mongoose from "mongoose";
 
@@ -6,10 +7,23 @@ const apiOrderSchema = new mongoose.Schema({
   callbackURL: { type: String, default: null },
 
   fileURL: { type: String, required: true },
-  filename: { type: String },
-  storedName: { type: String },
+  filename: String,
+  storedName: String,
 
-  historyId: { type: String },
+  // OriginCheck compatibility
+  historyId: String,
+
+  // Provider tracking
+  provider: {
+    type: String,
+    enum: ["eliteworks", "origincheck"],
+    default: "eliteworks"
+  },
+  providerCheckId: String,
+  idempotencyKey: String,
+  providerStatus: String,
+  lastPolledAt: Date,
+  errorMessage: String,
 
   status: {
     type: String,
@@ -32,9 +46,10 @@ const apiOrderSchema = new mongoose.Schema({
   },
 
   creditDeducted: { type: Boolean, default: false },
+  refunded: { type: Boolean, default: false },
 
   createdAt: { type: Date, default: Date.now },
-  completedAt: { type: Date }
+  completedAt: Date
 });
 
 export default mongoose.model("ApiOrder", apiOrderSchema);
