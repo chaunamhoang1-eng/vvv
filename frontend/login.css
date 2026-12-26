@@ -267,8 +267,9 @@ button, input {
 
 .card-3d {
   position: relative;
-  width: min(100%,490px);
+  width: min(100%, 460px);
   min-height: 560px;
+  margin: 0 auto;
   transform-style: preserve-3d;
   transition: transform .8s cubic-bezier(.4,.2,.2,1);
 }
@@ -287,6 +288,7 @@ button, input {
   width: 100%;
   min-height: 560px;
   padding: 0;
+  box-sizing: border-box;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
