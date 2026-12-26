@@ -10,7 +10,11 @@ import User from "../models/user.js";
 console.log("✅ upload.js loaded");
 
 /* ================= UPLOADTHING ================= */
+import crypto from "node:crypto";
 
+if (!globalThis.crypto) {
+  globalThis.crypto = crypto;
+}
 const utapi = new UTApi();
 
 const router = express.Router();
