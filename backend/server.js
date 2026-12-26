@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -25,12 +26,14 @@ import userCallback from "./routes/originUserCallback.js";
 import purchaseHistoryRoute from "./routes/purchaseHistory.js";
 import referralRoutes from "./routes/referral.js";
 import humanizeRouter from "./routes/humanize.js";
+
 // PUBLIC
 import authRoute from "./routes/auth.js";
 import otpRoute from "./routes/otp.js";
 import validateEmailRoute from "./routes/validateEmail.js";
 import turnstileRoute from "./routes/turnstile.js";
 import translateRoute from "./routes/translate.js";
+
 // PLAGIARISM RESULT
 import plagResultRoute from "./routes/plagResult.js";
 
@@ -60,8 +63,15 @@ import sudokuRoutes from "./routes/sudokuRoutes.js";
 
 import connectDB from "./db.js";
 import Order from "./models/Order.js";
-import { processDocument } from "./services/processor.js";
-import { recoverEliteWorksOrders } from "./services/eliteWorksCheck.js";
+
+import {
+  processWebsiteEliteWorks,
+  recoverEliteWorksWebsiteOrders
+} from "./services/eliteWorksWebsite.js";
+
+import {
+  recoverEliteWorksOrders
+} from "./services/eliteWorksCheck.js";
 
 /* ======================================================
    EXPRESS APP
@@ -78,7 +88,6 @@ app.use((req, res, next) => {
 
   res.setHeader(
     "Content-Security-Policy",
-
     [
       "default-src 'self'",
 
@@ -110,7 +119,6 @@ app.use((req, res, next) => {
       "base-uri 'self'",
 
       "form-action 'self'"
-
     ].join("; ")
   );
 
@@ -251,45 +259,62 @@ app.use(
 );
 
 /* ======================================================
-   BODY PARSERS
-====================================================== */
-
-/* ======================================================
    HALUSAI WEBHOOK
 ====================================================== */
 
 app.post(
   "/api/webhooks/halus",
+
   express.raw({
     type: "application/json",
     limit: "400kb"
   }),
-  (req, res) => {
-    try {
-      const secret = process.env.HALUS_WEBHOOK_SECRET;
-      const signature = req.get("Halus-Signature") || "";
 
-      if (!secret || !Buffer.isBuffer(req.body)) {
+  (req, res) => {
+
+    try {
+
+      const secret =
+        process.env.HALUS_WEBHOOK_SECRET;
+
+      const signature =
+        req.get("Halus-Signature") || "";
+
+      if (
+        !secret ||
+        !Buffer.isBuffer(req.body)
+      ) {
         return res.sendStatus(400);
       }
 
       const parts = {};
 
       for (const item of signature.split(",")) {
-        const index = item.indexOf("=");
+
+        const index =
+          item.indexOf("=");
 
         if (index > 0) {
+
           parts[item.slice(0, index).trim()] =
             item.slice(index + 1).trim();
+
         }
+
       }
 
-      const timestamp = parts.t || "";
-      const received = parts.v1 || "";
+      const timestamp =
+        parts.t || "";
+
+      const received =
+        parts.v1 || "";
 
       if (
         !/^\d+$/.test(timestamp) ||
-        Math.abs(Date.now() / 1000 - Number(timestamp)) > 300
+        Math.abs(
+          Date.now() / 1000 -
+          Number(timestamp)
+        ) > 300
       ) {
         return res.sendStatus(400);
       }
@@ -300,23 +325,34 @@ app.post(
         .update(req.body)
         .digest("hex");
 
-      const expectedBuffer = Buffer.from(expected);
-      const receivedBuffer = Buffer.from(received);
+      const expectedBuffer =
+        Buffer.from(expected);
+
+      const receivedBuffer =
+        Buffer.from(received);
 
       if (
         expectedBuffer.length !== receivedBuffer.length ||
-        !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)
+        !crypto.timingSafeEqual(
+          expectedBuffer,
+          receivedBuffer
+        )
       ) {
         return res.sendStatus(400);
       }
 
-      const event = JSON.parse(req.body.toString("utf8"));
+      const event = JSON.parse(
+        req.body.toString("utf8")
+      );
 
-      console.log("HalusAI webhook received:", {
-        eventId: event.id,
-        eventType: event.type,
-        jobId: event.data?.id
-      });
+      console.log(
+        "HalusAI webhook received:",
+        {
+          eventId: event.id,
+          eventType: event.type,
+          jobId: event.data?.id
+        }
+      );
 
       // Result persistence and event deduplication
       // must be implemented before production use.
@@ -324,11 +360,22 @@ app.post(
       return res.sendStatus(200);
 
     } catch (error) {
-      console.error("HalusAI webhook error:", error.message);
+
+      console.error(
+        "HalusAI webhook error:",
+        error.message
+      );
+
       return res.sendStatus(400);
+
     }
+
   }
 );
+
+/* ======================================================
+   BODY PARSERS
+====================================================== */
 
 app.use(
   express.json()
@@ -348,22 +395,66 @@ connectDB();
 
 /* ======================================================
    ELITEWORKS API ORDER RECOVERY
-   Reclaims abandoned worker locks and resumes pending /
-   timed-out jobs with their saved provider ID and key.
+   API CUSTOMER FLOW
 ====================================================== */
 
 setInterval(() => {
+
   recoverEliteWorksOrders().catch(err => {
-    console.error("EliteWorks recovery scan failed:", err.message);
+
+    console.error(
+      "EliteWorks recovery scan failed:",
+      err.message
+    );
+
   });
+
 }, 30_000);
 
-// Run once shortly after startup as well.
+// Run once shortly after startup.
 setTimeout(() => {
+
   recoverEliteWorksOrders().catch(err => {
-    console.error("EliteWorks startup recovery failed:", err.message);
+
+    console.error(
+      "EliteWorks startup recovery failed:",
+      err.message
+    );
+
   });
+
 }, 5_000);
+
+/* ======================================================
+   ELITEWORKS WEBSITE ORDER RECOVERY
+   SEPARATE FROM API CUSTOMER FLOW
+====================================================== */
+
+setInterval(() => {
+
+  recoverEliteWorksWebsiteOrders().catch(err => {
+
+    console.error(
+      "EliteWorks website recovery scan failed:",
+      err.message
+    );
+
+  });
+
+}, 30_000);
+
+setTimeout(() => {
+
+  recoverEliteWorksWebsiteOrders().catch(err => {
+
+    console.error(
+      "EliteWorks website startup recovery failed:",
+      err.message
+    );
+
+  });
+
+}, 7_000);
 
 /* ======================================================
    STATIC FILES
@@ -511,10 +602,12 @@ app.use(
   "/api",
   firebaseAuth
 );
+
 app.use(
   "/api/translate",
   translateRoute
 );
+
 /* ======================================================
    HUMANIZER ROUTES
    FIREBASE AUTH REQUIRED
@@ -569,7 +662,7 @@ app.use(
 );
 
 /* ======================================================
-   QUEUE WORKER
+   WEBSITE QUEUE WORKER
 ====================================================== */
 
 let queueBusy = false;
@@ -586,32 +679,25 @@ setInterval(
 
     try {
 
-      const order =
-        await Order.findOneAndUpdate(
+      // Select the next website order.
+      // processWebsiteEliteWorks() performs the
+      // atomic processing lock itself.
 
-          {
-            status: "pending",
+      const order = await Order.findOne({
 
-            processing: false,
+        status: "pending",
 
-            retryCount: {
-              $lt: 2
-            }
-          },
+        processing: false,
 
-          {
-            processing: true
-          },
+        retryCount: {
+          $lt: 2
+        }
 
-          {
-            sort: {
-              createdAt: 1
-            },
-
-            new: true
-          }
-
-        );
+      })
+        .sort({
+          createdAt: 1
+        })
+        .select("_id fileURL");
 
       if (!order) {
         return;
@@ -635,9 +721,8 @@ setInterval(
         "========================================\n"
       );
 
-      await processDocument(
-        order._id,
-        order.fileURL
+      await processWebsiteEliteWorks(
+        order._id
       );
 
     } catch (err) {
@@ -682,7 +767,11 @@ app.listen(
     );
 
     console.log(
-      "📡 Faculty Checker webhook:"
+      "📡 EliteWorks website processing enabled"
+    );
+
+    console.log(
+      "📡 Legacy Faculty Checker webhook (for older in-flight jobs):"
     );
 
     console.log(
