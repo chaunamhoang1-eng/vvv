@@ -1,35 +1,68 @@
 
+/* =========================================================
+   PLAGX DASHBOARD - COMPLETE JAVASCRIPT
+   Firebase 12.7.0
+========================================================= */
+
+import {
+  initializeApp,
+  getApps
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+
 import {
   getAuth,
-  onAuthStateChanged
+  onAuthStateChanged,
+  signOut
 } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
 
-/* =====================================================
-   CONFIGURATION
-===================================================== */
+/* =========================================================
+   FIREBASE INITIALIZATION
+========================================================= */
 
-const auth = getAuth();
+const firebaseConfig = {
+  apiKey: "AIzaSyAbvVgUW6H3sJBY3Sng7JSCzyBFN1PxrnQ",
+  authDomain: "login-98c26.firebaseapp.com",
+  projectId: "login-98c26",
+  storageBucket: "login-98c26.firebasestorage.app",
+  messagingSenderId: "199892612420",
+  appId: "1:199892612420:web:db0aeb5bd145f335955311"
+};
+
+const app = getApps().length
+  ? getApps()[0]
+  : initializeApp(firebaseConfig);
+
+const auth = getAuth(app);
+
+/* =========================================================
+   CONFIGURATION
+========================================================= */
 
 const API = {
   status: "/api/user/status",
   reports: "/api/reports",
   upload: "/api/upload",
-  account: "/api/account"
+  account: "/api/account",
+  delete: "/api/delete"
 };
 
 const PAGE_SIZE = 5;
+const REFRESH_INTERVAL = 15000;
 
 let firebaseToken = null;
 let currentPage = 1;
 let totalReports = 0;
 let totalPages = 1;
 let refreshTimer = null;
-let countdownTimer = null;
 let isLoadingReports = false;
+let isUploading = false;
+let currentUser = null;
 
-/* =====================================================
+window.plagxReports = [];
+
+/* =========================================================
    HELPERS
-===================================================== */
+========================================================= */
 
 const $ = id => document.getElementById(id);
 
@@ -79,29 +112,51 @@ function showToast(message) {
   }, 3000);
 }
 
+/* =========================================================
+   AUTHENTICATED API REQUEST
+========================================================= */
+
 async function apiFetch(url, options = {}) {
-  if (!firebaseToken) {
-    throw new Error("Authentication token is not ready.");
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("You are not logged in.");
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...(options.headers || {}),
-      Authorization: `Bearer ${firebaseToken}`
-    },
-    credentials: "same-origin"
-  });
+  let token = await user.getIdToken();
+
+  async function sendRequest(authToken) {
+    const headers = new Headers(options.headers || {});
+
+    headers.set("Authorization", `Bearer ${authToken}`);
+
+    return fetch(url, {
+      ...options,
+      headers,
+      credentials: "same-origin"
+    });
+  }
+
+  let response = await sendRequest(token);
+
+  // Refresh expired Firebase token and retry once.
+  if (response.status === 401) {
+    token = await user.getIdToken(true);
+    firebaseToken = token;
+
+    response = await sendRequest(token);
+  }
 
   const contentType = response.headers.get("content-type") || "";
 
-  let data = {};
+  let data;
 
   if (contentType.includes("application/json")) {
     data = await response.json();
   } else {
-    const message = await response.text();
-    data = { message };
+    data = {
+      message: await response.text()
+    };
   }
 
   if (!response.ok) {
@@ -115,30 +170,37 @@ async function apiFetch(url, options = {}) {
   return data;
 }
 
-/* =====================================================
+/* =========================================================
    CREDITS
-===================================================== */
+========================================================= */
 
 async function loadUserStatus() {
-  const creditElements = [
-    $("credits"),
-    $("creditsMobile"),
-    $("accCredits")
-  ].filter(Boolean);
-
   try {
     const data = await apiFetch(API.status);
 
+    console.log("PLAGX USER STATUS:", data);
+
     const credits = Number(data.credits ?? 0);
 
-    creditElements.forEach(element => {
-      element.textContent = credits.toLocaleString("en-IN");
+    [
+      "credits",
+      "creditsMobile",
+      "accCredits"
+    ].forEach(id => {
+      const element = $(id);
+
+      if (element) {
+        element.textContent = credits.toLocaleString("en-IN");
+      }
     });
 
     const email = $("accEmail");
 
-    if (email && auth.currentUser?.email) {
-      email.textContent = auth.currentUser.email;
+    if (email) {
+      email.textContent =
+        data.email ||
+        currentUser?.email ||
+        "—";
     }
 
     const expiry = $("expiryDate");
@@ -156,24 +218,32 @@ async function loadUserStatus() {
         : "";
     }
 
-    return credits;
+    return data;
 
   } catch (error) {
     console.error("Credit loading failed:", error);
 
-    creditElements.forEach(element => {
-      element.textContent = "Unavailable";
+    [
+      "credits",
+      "creditsMobile",
+      "accCredits"
+    ].forEach(id => {
+      const element = $(id);
+
+      if (element) {
+        element.textContent = "—";
+      }
     });
 
-    showToast("Unable to load credits. Please refresh.");
+    showToast("Unable to load credits.");
 
     return null;
   }
 }
 
-/* =====================================================
+/* =========================================================
    REPORT FIELD HELPERS
-===================================================== */
+========================================================= */
 
 function getFilename(report) {
   return (
@@ -223,7 +293,11 @@ function getScore(report, type) {
         : value
     );
 
-    if (Number.isFinite(number) && number >= 0 && number <= 100) {
+    if (
+      Number.isFinite(number) &&
+      number >= 0 &&
+      number <= 100
+    ) {
       return Math.round(number);
     }
   }
@@ -231,61 +305,40 @@ function getScore(report, type) {
   return null;
 }
 
-function hasReportFile(report, type) {
-  const item = type === "ai"
-    ? report.aiReport
-    : report.plagReport;
-
-  return Boolean(
-    item?.storedName ||
-    item?.url ||
-    item?.fileUrl ||
-    item?.downloadUrl
-  );
-}
-
-function isReportCompleted(report) {
-  const status = String(report.status || "").toLowerCase();
-
-  return (
-    status === "completed" ||
-    status === "complete" ||
-    status === "success" ||
-    status === "finished"
-  );
-}
-
-function isReportProcessing(report) {
-  const status = String(report.status || "").toLowerCase();
-
-  return (
-    status === "pending" ||
-    status === "processing" ||
-    status === "queued" ||
-    status === "submitted" ||
-    status === "running"
-  );
-}
-
 function getReportStatus(report) {
-  if (report.status === "failed" || report.status === "error") {
+  const status = String(
+    report.providerStatus ||
+    report.status ||
+    report.processingStatus ||
+    "pending"
+  ).toLowerCase();
+
+  if (
+    ["failed", "error", "cancelled", "canceled"].includes(status)
+  ) {
     return "Failed";
   }
 
   if (
-    isReportProcessing(report) ||
-    (!hasReportFile(report, "ai") && !hasReportFile(report, "plag"))
+    [
+      "pending",
+      "processing",
+      "queued",
+      "submitted",
+      "running",
+      "in_progress"
+    ].includes(status)
   ) {
     return "Processing";
   }
 
-  if (isReportCompleted(report)) {
-    return "Completed";
-  }
-
   if (
-    hasReportFile(report, "ai") &&
-    hasReportFile(report, "plag")
+    [
+      "completed",
+      "complete",
+      "success",
+      "finished"
+    ].includes(status)
   ) {
     return "Completed";
   }
@@ -293,59 +346,55 @@ function getReportStatus(report) {
   return "Processing";
 }
 
-/* =====================================================
-   REPORT CIRCLES
-===================================================== */
-
-function scoreCircle(score, label) {
-  const available = score !== null && score !== undefined;
-
-  const value = available
-    ? Math.max(0, Math.min(100, Number(score)))
-    : 0;
-
-  return `
-    <div class="plagx-score-group">
-      <span class="plagx-score-label">${label}</span>
-
-      <div
-        class="plagx-score-circle ${available ? "has-score" : "empty"}"
-        style="--score:${value}"
-        title="${available ? `${value}%` : "Score processing"}"
-      >
-        <span>${available ? `${value}%` : "*%"}</span>
-      </div>
-    </div>
-  `;
-}
-
-/* =====================================================
-   VIEW REPORT
-===================================================== */
+/* =========================================================
+   REPORT URLS
+========================================================= */
 
 function getReportURL(report, type) {
   const item = type === "ai"
     ? report.aiReport
     : report.plagReport;
 
-  if (!item) return null;
+  if (typeof item === "string" && /^https?:\/\//i.test(item)) {
+    return item;
+  }
+
+  if (!item || typeof item !== "object") {
+    return null;
+  }
 
   const url =
     item.url ||
     item.fileUrl ||
-    item.downloadUrl;
+    item.downloadUrl ||
+    item.ufsUrl;
 
-  if (url) {
+  if (url && /^https?:\/\//i.test(url)) {
     return url;
   }
 
-  // A storedName is not automatically a public URL.
-  // Do not try opening a filename as if it were a URL.
   return null;
 }
 
-function viewReport(id, type) {
-  const report = window.plagxReports?.find(
+function getViewerURL(report) {
+  const candidates = [
+    report.viewerUrl,
+    report.viewer_url,
+    report.reportUrl,
+    report.reportURL,
+    report.aiReport?.url,
+    report.plagReport?.url
+  ];
+
+  return candidates.find(
+    value =>
+      typeof value === "string" &&
+      /^https?:\/\//i.test(value)
+  ) || null;
+}
+
+function viewReport(id) {
+  const report = window.plagxReports.find(
     item => String(getReportId(item)) === String(id)
   );
 
@@ -354,22 +403,109 @@ function viewReport(id, type) {
     return;
   }
 
-  const url = getReportURL(report, type);
+  const url =
+    getViewerURL(report) ||
+    getReportURL(report, "plag") ||
+    getReportURL(report, "ai");
 
   if (!url) {
-    showToast("Report URL is not available yet.");
+    showToast("Report link is not available yet.");
     return;
   }
 
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-/* =====================================================
-   REPORT ROW
-===================================================== */
+/* =========================================================
+   CIRCULAR SCORE INDICATORS
+========================================================= */
+
+function scoreCircle(score, label) {
+  const available =
+    score !== null &&
+    score !== undefined &&
+    Number.isFinite(Number(score));
+
+  const value = available
+    ? Math.max(0, Math.min(100, Number(score)))
+    : 0;
+
+  return `
+    <div class="plagx-score-group">
+
+      <span class="plagx-score-label">
+        ${label}
+      </span>
+
+      <div
+        class="plagx-score-circle ${available ? "has-score" : "empty"}"
+        style="--score:${value}"
+        title="${available ? `${value}%` : "Score not available yet"}"
+      >
+        <span>${available ? `${value}%` : "*%"}</span>
+      </div>
+
+    </div>
+  `;
+}
+
+/* =========================================================
+   DOCUMENT ICON
+========================================================= */
+
+function documentIcon() {
+  return `
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path>
+      <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+      <path d="M10 9H8"></path>
+      <path d="M16 13H8"></path>
+      <path d="M16 17H8"></path>
+    </svg>
+  `;
+}
+
+/* =========================================================
+   EXTERNAL LINK ICON
+========================================================= */
+
+function externalLinkIcon() {
+  return `
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M15 3h6v6"></path>
+      <path d="M10 14 21 3"></path>
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+    </svg>
+  `;
+}
+
+/* =========================================================
+   CREATE REPORT ROW
+========================================================= */
 
 function createReportRow(report) {
   const row = document.createElement("tr");
+
   row.className = "plagx-report-table-row";
 
   const id = getReportId(report);
@@ -380,55 +516,48 @@ function createReportRow(report) {
   const similarityScore = getScore(report, "similarity");
 
   const submitted = formatDate(
-    report.createdAt || report.created_at || report.date
+    report.createdAt ||
+    report.created_at ||
+    report.date
   );
-
-  const aiReady = hasReportFile(report, "ai");
-  const plagReady = hasReportFile(report, "plag");
-
-  const completed = status === "Completed";
 
   const statusClass = {
     Processing: "processing",
     Completed: "completed",
     Failed: "failed"
-  }[status] || "processing";
+  }[status];
 
-  const viewAvailable = aiReady || plagReady;
+  const viewAvailable = Boolean(getViewerURL(report));
 
   row.innerHTML = `
     <td colspan="5">
+
       <div class="plagx-report-card">
 
         <div class="plagx-document">
+
           <div class="plagx-file-icon">
-            <svg xmlns="http://www.w3.org/2000/svg"
-              width="20" height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round">
-              <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path>
-              <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
-              <path d="M10 9H8"></path>
-              <path d="M16 13H8"></path>
-              <path d="M16 17H8"></path>
-            </svg>
+            ${documentIcon()}
           </div>
 
           <div class="plagx-document-info">
+
             <strong title="${escapeHTML(filename)}">
               ${escapeHTML(filename)}
             </strong>
+
             <span>${escapeHTML(submitted)}</span>
+
           </div>
+
         </div>
 
         <div class="plagx-score-area">
+
           ${scoreCircle(similarityScore, "Similarity")}
+
           ${scoreCircle(aiScore, "AI")}
+
         </div>
 
         <div class="plagx-report-status ${statusClass}">
@@ -437,67 +566,68 @@ function createReportRow(report) {
         </div>
 
         <div class="plagx-report-actions">
+
           <button
             class="plagx-view-button"
             type="button"
-            data-view-id="${escapeHTML(id)}"
             ${viewAvailable ? "" : "disabled"}
+            title="${viewAvailable ? "Open report" : "Report link not available"}"
           >
-            <svg xmlns="http://www.w3.org/2000/svg"
-              width="17" height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round">
-              <path d="M15 3h6v6"></path>
-              <path d="M10 14 21 3"></path>
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-            </svg>
+            ${externalLinkIcon()}
             View
           </button>
 
           <button
             class="plagx-delete-button"
             type="button"
-            data-delete-id="${escapeHTML(id)}"
             title="Delete report"
-          >×</button>
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M3 6h18"></path>
+              <path d="M8 6V4h8v2"></path>
+              <path d="m19 6-1 14H6L5 6"></path>
+              <path d="M10 11v5"></path>
+              <path d="M14 11v5"></path>
+            </svg>
+          </button>
+
         </div>
 
       </div>
+
     </td>
   `;
 
-  const viewButton = row.querySelector("[data-view-id]");
+  row.querySelector(".plagx-view-button")
+    ?.addEventListener("click", () => {
+      if (viewAvailable) {
+        viewReport(id);
+      } else {
+        showToast("Report link is not available yet.");
+      }
+    });
 
-  viewButton?.addEventListener("click", () => {
-    const aiUrl = getReportURL(report, "ai");
-    const plagUrl = getReportURL(report, "plag");
-
-    const url = plagUrl || aiUrl;
-
-    if (url) {
-      window.open(url, "_blank", "noopener,noreferrer");
-    } else {
-      showToast("Report URL is not available.");
-    }
-  });
-
-  row.querySelector("[data-delete-id]")?.addEventListener(
-    "click",
-    () => deleteReport(id)
-  );
+  row.querySelector(".plagx-delete-button")
+    ?.addEventListener("click", () => deleteReport(id));
 
   return row;
 }
 
-/* =====================================================
+/* =========================================================
    LOAD SUBMISSION HISTORY
-===================================================== */
+========================================================= */
 
-async function loadUserReports(page = currentPage) {
+async function loadUserReports(page = currentPage, options = {}) {
   if (isLoadingReports) return;
 
   const table = $("reportTable");
@@ -509,13 +639,15 @@ async function loadUserReports(page = currentPage) {
 
   isLoadingReports = true;
 
-  table.innerHTML = `
-    <tr>
-      <td colspan="5" class="loading-cell">
-        Loading submissions...
-      </td>
-    </tr>
-  `;
+  if (!options.silent) {
+    table.innerHTML = `
+      <tr>
+        <td colspan="5" class="loading-cell">
+          Loading submissions...
+        </td>
+      </tr>
+    `;
+  }
 
   try {
     const requestedPage = Math.max(1, Number(page) || 1);
@@ -524,16 +656,23 @@ async function loadUserReports(page = currentPage) {
       `${API.reports}?page=${requestedPage}&limit=${PAGE_SIZE}`
     );
 
+    console.log("PLAGX REPORTS RESPONSE:", data);
+
     const reports = Array.isArray(data)
       ? data
       : Array.isArray(data.reports)
         ? data.reports
-        : [];
+        : Array.isArray(data.orders)
+          ? data.orders
+          : [];
 
     window.plagxReports = reports;
 
     totalReports = Number(
-      data.total ?? data.count ?? reports.length
+      data.total ??
+      data.totalCount ??
+      data.count ??
+      reports.length
     );
 
     currentPage = Number(data.page) || requestedPage;
@@ -544,13 +683,14 @@ async function loadUserReports(page = currentPage) {
       Math.ceil(totalReports / PAGE_SIZE)
     );
 
-    table.innerHTML = "";
-
     const count = $("historyCount");
 
     if (count) {
-      count.textContent = `${totalReports} REPORT${totalReports === 1 ? "" : "S"}`;
+      count.textContent =
+        `${totalReports} REPORT${totalReports === 1 ? "" : "S"}`;
     }
+
+    table.innerHTML = "";
 
     if (!reports.length) {
       table.innerHTML = `
@@ -562,6 +702,7 @@ async function loadUserReports(page = currentPage) {
       `;
 
       renderPagination();
+      stopReportRefresh();
       return;
     }
 
@@ -571,7 +712,6 @@ async function loadUserReports(page = currentPage) {
 
     renderPagination();
 
-    // Keep checking while a report is being processed.
     const hasProcessing = reports.some(
       report => getReportStatus(report) === "Processing"
     );
@@ -585,14 +725,22 @@ async function loadUserReports(page = currentPage) {
   } catch (error) {
     console.error("Submission history loading failed:", error);
 
-    table.innerHTML = `
-      <tr>
-        <td colspan="5" class="loading-cell">
-          Unable to load submissions.
-          Please refresh the page.
-        </td>
-      </tr>
-    `;
+    if (!options.silent) {
+      table.innerHTML = `
+        <tr>
+          <td colspan="5" class="loading-cell">
+            Unable to load submissions.
+            <button type="button" id="retryReports">
+              Retry
+            </button>
+          </td>
+        </tr>
+      `;
+
+      $("retryReports")?.addEventListener("click", () => {
+        loadUserReports(1);
+      });
+    }
 
     const count = $("historyCount");
 
@@ -605,12 +753,11 @@ async function loadUserReports(page = currentPage) {
   }
 }
 
-/* =====================================================
+/* =========================================================
    PAGINATION
-===================================================== */
+========================================================= */
 
 function renderPagination() {
-  const wrapper = $("paginationWrapper");
   const info = $("paginationInfo");
   const pagination = $("pagination");
 
@@ -624,20 +771,20 @@ function renderPagination() {
       totalReports
     );
 
-    info.textContent = `Showing ${start}–${end} of ${totalReports}`;
+    info.textContent =
+      `Showing ${start}–${end} of ${totalReports}`;
   }
 
   if (!pagination) return;
 
   pagination.innerHTML = "";
 
-  if (wrapper) {
-    wrapper.style.display = totalReports > PAGE_SIZE ? "flex" : "flex";
-  }
-
-  if (totalPages <= 1) return;
-
-  const addButton = (label, page, disabled = false, active = false) => {
+  const addButton = (
+    label,
+    page,
+    disabled = false,
+    active = false
+  ) => {
     const button = document.createElement("button");
 
     button.type = "button";
@@ -648,12 +795,15 @@ function renderPagination() {
     button.disabled = disabled;
 
     button.addEventListener("click", () => {
-      if (page === currentPage || disabled) return;
-      loadUserReports(page);
+      if (!disabled && page !== currentPage) {
+        loadUserReports(page);
+      }
     });
 
     pagination.appendChild(button);
   };
+
+  if (totalPages <= 1) return;
 
   addButton("‹", currentPage - 1, currentPage <= 1);
 
@@ -684,17 +834,20 @@ function renderPagination() {
   addButton("›", currentPage + 1, currentPage >= totalPages);
 }
 
-/* =====================================================
-   AUTO REFRESH
-===================================================== */
+/* =========================================================
+   AUTOMATIC REPORT REFRESH
+========================================================= */
 
 function startReportRefresh() {
   if (refreshTimer) return;
 
   refreshTimer = setInterval(async () => {
-    await loadUserReports(currentPage);
+    if (document.hidden || !auth.currentUser) return;
+
+    await loadUserReports(currentPage, { silent: true });
     await loadUserStatus();
-  }, 15000);
+
+  }, REFRESH_INTERVAL);
 }
 
 function stopReportRefresh() {
@@ -704,21 +857,32 @@ function stopReportRefresh() {
   }
 }
 
-/* =====================================================
-   UPLOAD
-===================================================== */
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && auth.currentUser) {
+    loadUserReports(currentPage, { silent: true });
+    loadUserStatus();
+  }
+});
+
+/* =========================================================
+   FILE INPUT AND DRAG & DROP
+========================================================= */
 
 function initUpload() {
   const form = $("uploadForm");
   const fileInput = $("fileInput");
   const fileName = $("selectedFileName");
   const dropZone = $("dropZone");
-  const uploadButton = $("uploadButton");
 
   if (!form || !fileInput) {
     console.error("Upload form or file input not found.");
     return;
   }
+
+  // Prevent duplicate event listeners.
+  if (form.dataset.initialized === "true") return;
+
+  form.dataset.initialized = "true";
 
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
@@ -750,13 +914,22 @@ function initUpload() {
 
       if (files?.length) {
         fileInput.files = files;
-        fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+
+        fileInput.dispatchEvent(
+          new Event("change", { bubbles: true })
+        );
       }
     });
   }
 
+  /* =======================================================
+     SUBMIT DOCUMENT
+  ======================================================= */
+
   form.addEventListener("submit", async event => {
     event.preventDefault();
+
+    if (isUploading) return;
 
     const file = fileInput.files?.[0];
 
@@ -772,6 +945,10 @@ function initUpload() {
       return;
     }
 
+    const uploadButton = $("uploadButton");
+
+    isUploading = true;
+
     if (uploadButton) {
       uploadButton.disabled = true;
       uploadButton.textContent = "Uploading...";
@@ -779,12 +956,15 @@ function initUpload() {
 
     try {
       const formData = new FormData();
+
       formData.append("file", file);
 
-      await apiFetch(API.upload, {
+      const result = await apiFetch(API.upload, {
         method: "POST",
         body: formData
       });
+
+      console.log("PLAGX UPLOAD RESPONSE:", result);
 
       showToast("Document submitted. Processing started.");
 
@@ -796,26 +976,30 @@ function initUpload() {
 
       currentPage = 1;
 
-      await loadUserReports(1);
       await loadUserStatus();
+      await loadUserReports(1);
 
       startReportRefresh();
 
     } catch (error) {
       console.error("Upload failed:", error);
       showToast(error.message || "Upload failed.");
+
     } finally {
+      isUploading = false;
+
       if (uploadButton) {
         uploadButton.disabled = false;
-        uploadButton.innerHTML = 'Submit for analysis <span>→</span>';
+        uploadButton.innerHTML =
+          'Submit for analysis <span>→</span>';
       }
     }
   });
 }
 
-/* =====================================================
+/* =========================================================
    DELETE REPORT
-===================================================== */
+========================================================= */
 
 async function deleteReport(id) {
   if (!id) return;
@@ -825,9 +1009,10 @@ async function deleteReport(id) {
   }
 
   try {
-    await apiFetch(`/api/delete/${encodeURIComponent(id)}`, {
-      method: "DELETE"
-    });
+    await apiFetch(
+      `${API.delete}/${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
 
     showToast("Report deleted.");
 
@@ -846,23 +1031,31 @@ async function deleteReport(id) {
   }
 }
 
-/* =====================================================
-   ACCOUNT
-===================================================== */
+/* =========================================================
+   ACCOUNT PANEL
+========================================================= */
 
 window.openAccount = async function () {
   $("accountPanel")?.classList.add("open");
+
+  if ($("accEmail")) {
+    $("accEmail").textContent =
+      auth.currentUser?.email || "—";
+  }
 
   try {
     const data = await apiFetch(API.account);
 
     if ($("accEmail")) {
       $("accEmail").textContent =
-        data.email || auth.currentUser?.email || "—";
+        data.email ||
+        auth.currentUser?.email ||
+        "—";
     }
 
     if ($("accCredits")) {
-      $("accCredits").textContent = data.credits ?? "—";
+      $("accCredits").textContent =
+        data.credits ?? "—";
     }
 
   } catch (error) {
@@ -874,32 +1067,82 @@ window.closeAccount = function () {
   $("accountPanel")?.classList.remove("open");
 };
 
-/* =====================================================
-   GLOBAL FUNCTIONS
-===================================================== */
+/* =========================================================
+   MOBILE DRAWER
+========================================================= */
 
-window.loadUserStatus = loadUserStatus;
+window.openDrawer = function () {
+  $("mobileDrawer")?.classList.add("open");
+  $("overlay")?.classList.add("show");
+};
+
+window.closeDrawer = function () {
+  $("mobileDrawer")?.classList.remove("open");
+  $("overlay")?.classList.remove("show");
+};
+
+/* =========================================================
+   PURCHASE
+========================================================= */
 
 window.redirectToPurchase = function () {
   window.location.href = "https://scanai.sell.app/";
 };
 
+/* =========================================================
+   LOGOUT
+========================================================= */
+
+window.logout = async function () {
+  try {
+    stopReportRefresh();
+
+    await signOut(auth);
+
+    window.location.href = "/login.html";
+
+  } catch (error) {
+    console.error("Logout failed:", error);
+    showToast("Unable to sign out.");
+  }
+};
+
+/* =========================================================
+   GLOBAL FUNCTIONS
+========================================================= */
+
+window.loadUserStatus = loadUserStatus;
+window.loadUserReports = loadUserReports;
 window.viewReport = viewReport;
 
-/* =====================================================
-   AUTHENTICATION AND INITIALIZATION
-===================================================== */
+/* =========================================================
+   FIREBASE AUTHENTICATION
+========================================================= */
+
+let authInitialized = false;
 
 onAuthStateChanged(auth, async user => {
   if (!user) {
+    stopReportRefresh();
+    firebaseToken = null;
+    currentUser = null;
+
     window.location.href = "/login.html";
     return;
   }
 
-  try {
-    firebaseToken = await user.getIdToken();
+  if (authInitialized) return;
 
-    // Do not let a credit endpoint failure prevent reports loading.
+  authInitialized = true;
+  currentUser = user;
+
+  console.log("Firebase authenticated:", user.email);
+
+  try {
+    firebaseToken = await user.getIdToken(true);
+
+    // Load credits and reports independently.
+    // One failure must not block the other.
     await Promise.allSettled([
       loadUserStatus(),
       loadUserReports(1)
@@ -907,19 +1150,24 @@ onAuthStateChanged(auth, async user => {
 
     initUpload();
 
+    console.log("PlagX dashboard initialized.");
+
   } catch (error) {
     console.error("Dashboard initialization failed:", error);
+
     showToast("Dashboard could not initialize. Please refresh.");
+
   }
 });
 
-/* =====================================================
-   TOAST AND REPORT UI STYLES
-===================================================== */
+/* =========================================================
+   REPORT UI STYLES
+========================================================= */
 
 const style = document.createElement("style");
 
 style.textContent = `
+
 .plagx-toast {
   position:fixed;
   bottom:24px;
@@ -935,14 +1183,17 @@ style.textContent = `
   transition:.2s ease;
   pointer-events:none;
 }
+
 .plagx-toast.show {
   opacity:1;
   transform:translateY(0);
 }
+
 .plagx-report-table-row > td {
-  padding:9px 0;
+  padding:8px 0;
   border:0;
 }
+
 .plagx-report-card {
   min-height:82px;
   display:grid;
@@ -953,13 +1204,21 @@ style.textContent = `
   background:#17171e;
   border:1px solid #30303b;
   border-radius:18px;
+  transition:border-color .2s ease,background .2s ease;
 }
+
+.plagx-report-card:hover {
+  border-color:#414451;
+  background:#191a23;
+}
+
 .plagx-document {
   min-width:0;
   display:flex;
   align-items:center;
   gap:14px;
 }
+
 .plagx-file-icon {
   width:44px;
   height:44px;
@@ -971,12 +1230,14 @@ style.textContent = `
   border:1px solid rgba(56,189,248,.18);
   border-radius:13px;
 }
+
 .plagx-document-info {
   min-width:0;
   display:flex;
   flex-direction:column;
   gap:4px;
 }
+
 .plagx-document-info strong {
   overflow:hidden;
   text-overflow:ellipsis;
@@ -985,163 +1246,280 @@ style.textContent = `
   font-size:14px;
   font-weight:650;
 }
+
 .plagx-document-info span {
   color:#858897;
   font-size:12px;
 }
+
 .plagx-score-area {
   display:flex;
   align-items:center;
   gap:22px;
 }
+
 .plagx-score-group {
   display:flex;
   align-items:center;
   gap:10px;
+}
+
+.plagx-score-label {
   color:#38bdf8;
   font-size:14px;
-  font-weight:700;
+  font-weight:650;
 }
+
 .plagx-score-circle {
   --score:0;
   width:54px;
   height:54px;
+  flex-shrink:0;
   display:grid;
   place-items:center;
-  flex-shrink:0;
+  position:relative;
   border-radius:50%;
   background:
-    radial-gradient(circle at center,#17171e 62%,transparent 64%),
-    conic-gradient(#38bdf8 calc(var(--score)*1%),#26313b 0);
-  border:1px solid rgba(56,189,248,.25);
-  box-shadow:0 0 0 4px rgba(56,189,248,.07);
+    conic-gradient(
+      #38bdf8 calc(var(--score) * 1%),
+      #25303b 0
+    );
+  box-shadow:
+    0 0 0 3px rgba(56,189,248,.10),
+    inset 0 0 0 2px #17171e;
+}
+
+.plagx-score-circle::before {
+  content:"";
+  position:absolute;
+  inset:5px;
+  border-radius:50%;
+  background:#17171e;
+}
+
+.plagx-score-circle span {
+  position:relative;
+  z-index:1;
   color:#38bdf8;
-  font-size:13px;
+  font-size:12px;
   font-weight:700;
 }
+
 .plagx-score-circle.empty {
   background:
-    radial-gradient(circle at center,#17171e 62%,transparent 64%),
-    conic-gradient(#26313b 100%,#26313b 0);
-  color:#8c91a0;
+    conic-gradient(
+      #26313b 0deg,
+      #26313b 360deg
+    );
 }
+
+.plagx-score-circle.empty span {
+  color:#38bdf8;
+}
+
 .plagx-report-status {
+  min-width:112px;
   display:inline-flex;
   align-items:center;
   justify-content:center;
   gap:8px;
-  min-width:112px;
-  padding:11px 14px;
+  padding:11px 15px;
   border-radius:12px;
   font-size:13px;
   font-weight:700;
   white-space:nowrap;
 }
-.plagx-report-status.completed {
-  color:#34d399;
-  background:rgba(16,185,129,.12);
-}
-.plagx-report-status.processing {
-  color:#fbbf24;
-  background:rgba(245,158,11,.10);
-}
-.plagx-report-status.failed {
-  color:#fb7185;
-  background:rgba(244,63,94,.10);
-}
+
 .plagx-status-dot {
-  width:8px;
-  height:8px;
+  width:9px;
+  height:9px;
   border-radius:50%;
   background:currentColor;
 }
+
+.plagx-report-status.processing {
+  color:#f59e0b;
+  background:rgba(245,158,11,.10);
+  border:1px solid rgba(245,158,11,.17);
+}
+
+.plagx-report-status.processing .plagx-status-dot {
+  animation:plagxPulse 1.4s infinite;
+}
+
+.plagx-report-status.completed {
+  color:#34d399;
+  background:rgba(16,185,129,.12);
+  border:1px solid rgba(16,185,129,.16);
+}
+
+.plagx-report-status.failed {
+  color:#fb7185;
+  background:rgba(244,63,94,.10);
+  border:1px solid rgba(244,63,94,.17);
+}
+
 .plagx-report-actions {
   display:flex;
   align-items:center;
-  gap:9px;
+  gap:10px;
 }
-.plagx-view-button,
-.plagx-delete-button {
+
+.plagx-view-button {
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  gap:7px;
-  min-height:40px;
-  padding:0 13px;
-  border:1px solid rgba(56,189,248,.35);
-  border-radius:11px;
+  gap:8px;
+  min-width:88px;
+  height:42px;
+  padding:0 14px;
   color:#38bdf8;
-  background:rgba(56,189,248,.06);
+  background:transparent;
+  border:1px solid #343b49;
+  border-radius:11px;
   font-size:14px;
   font-weight:650;
   cursor:pointer;
+  transition:.2s ease;
 }
-.plagx-view-button:hover {
-  background:rgba(56,189,248,.14);
+
+.plagx-view-button:hover:not(:disabled) {
+  background:rgba(56,189,248,.10);
+  border-color:#38bdf8;
 }
+
 .plagx-view-button:disabled {
-  opacity:.4;
+  opacity:.35;
   cursor:not-allowed;
 }
+
 .plagx-delete-button {
-  min-width:38px;
-  padding:0;
-  border-color:#393943;
-  color:#9699a5;
-  background:transparent;
-  font-size:20px;
+  width:42px;
+  height:42px;
+  display:grid;
+  place-items:center;
+  color:#858897;
+  background:#20212a;
+  border:1px solid #34343e;
+  border-radius:11px;
+  cursor:pointer;
+  transition:.2s ease;
 }
+
 .plagx-delete-button:hover {
   color:#fb7185;
   border-color:#fb7185;
+  background:rgba(244,63,94,.10);
 }
-.drag-active {
-  border-color:#8b75ff !important;
-  background:rgba(139,117,255,.08) !important;
+
+@keyframes plagxPulse {
+  0%,100% { opacity:1; }
+  50% { opacity:.35; }
 }
-@media(max-width:900px) {
+
+.pagination-btn {
+  min-width:34px;
+  height:34px;
+  margin:0 3px;
+  color:#a1a1aa;
+  background:#191a23;
+  border:1px solid #34343e;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+.pagination-btn.active {
+  color:#fff;
+  background:#7655e9;
+  border-color:#7655e9;
+}
+
+.pagination-btn:disabled {
+  opacity:.35;
+  cursor:not-allowed;
+}
+
+@media(max-width:1000px) {
   .plagx-report-card {
-    grid-template-columns:1fr auto;
+    grid-template-columns:minmax(180px,1fr) auto;
     gap:15px;
   }
+
   .plagx-score-area {
-    grid-column:1/-1;
-    grid-row:2;
-    justify-content:flex-start;
+    justify-content:flex-end;
   }
+
   .plagx-report-status {
-    grid-column:1;
-    grid-row:3;
     justify-self:start;
   }
+
   .plagx-report-actions {
-    grid-column:2;
-    grid-row:3;
     justify-self:end;
   }
 }
-@media(max-width:560px) {
+
+@media(max-width:650px) {
   .plagx-report-card {
-    padding:13px;
-    gap:13px;
+    grid-template-columns:1fr;
+    gap:14px;
+    padding:14px;
   }
+
   .plagx-document-info strong {
-    max-width:220px;
+    white-space:normal;
+    overflow-wrap:anywhere;
   }
+
   .plagx-score-area {
-    gap:13px;
-    flex-wrap:wrap;
+    justify-content:flex-start;
+    gap:18px;
   }
-  .plagx-score-group {
-    gap:7px;
-    font-size:12px;
-  }
+
   .plagx-score-circle {
-    width:46px;
-    height:46px;
-    font-size:12px;
+    width:48px;
+    height:48px;
+  }
+
+  .plagx-report-status {
+    justify-self:start;
+  }
+
+  .plagx-report-actions {
+    justify-self:stretch;
+  }
+
+  .plagx-view-button {
+    flex:1;
+  }
+
+  .plagx-delete-button {
+    flex-shrink:0;
+  }
+
+  .plagx-toast {
+    left:16px;
+    right:16px;
+    bottom:16px;
+    text-align:center;
   }
 }
+
 `;
 
 document.head.appendChild(style);
+
+/* =========================================================
+   REFRESH BUTTON EVENT
+========================================================= */
+
+window.addEventListener("plagx:refresh-status", () => {
+  loadUserStatus();
+});
+
+/* =========================================================
+   CLEANUP
+========================================================= */
+
+window.addEventListener("beforeunload", () => {
+  stopReportRefresh();
+});
