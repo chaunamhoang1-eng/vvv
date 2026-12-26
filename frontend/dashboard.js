@@ -1,4 +1,3 @@
-
 import {
   initializeApp,
   getApps
@@ -313,9 +312,43 @@ function getReportDate(report) {
   );
 }
 
+function getViewerUrl(report) {
+  const value =
+    report.viewerUrl ||
+    report.viewer_url ||
+    report.viewerURL;
+
+  if (!value) return null;
+
+  try {
+    const parsed = new URL(value);
+
+    // Only allow secure HTTPS provider viewer links.
+    return parsed.protocol === "https:"
+      ? parsed.href
+      : null;
+
+  } catch {
+    return null;
+  }
+}
+
+function isReportExpired(report) {
+  const expiry =
+    report.reportsExpiresAt ||
+    report.reports?.expires_at ||
+    report.expiresAt;
+
+  return Boolean(
+    expiry &&
+    new Date(expiry).getTime() <= Date.now()
+  );
+}
+
 function getReportScore(report, type) {
   const possibleValues = type === "ai"
     ? [
+        report.ai,
         report.aiPercentage,
         report.aiScore,
         report.aiDetection,
@@ -334,7 +367,10 @@ function getReportScore(report, type) {
       ];
 
   const value = possibleValues.find(
-    item => item !== undefined && item !== null && item !== ""
+    item =>
+      item !== undefined &&
+      item !== null &&
+      item !== ""
   );
 
   if (value === undefined) return null;
@@ -359,7 +395,10 @@ function getReportUrl(reportData) {
   ];
 
   for (const value of possibleUrls) {
-    if (typeof value !== "string" || !value.trim()) {
+    if (
+      typeof value !== "string" ||
+      !value.trim()
+    ) {
       continue;
     }
 
@@ -373,6 +412,7 @@ function getReportUrl(reportData) {
       ) {
         return parsed.href;
       }
+
     } catch {
       continue;
     }
@@ -403,12 +443,18 @@ function openReport(reportId, type) {
     return;
   }
 
-  const url = type === "ai"
-    ? report.dataset.aiUrl
-    : report.dataset.similarityUrl;
+  const url = type === "viewer"
+    ? report.dataset.viewerUrl
+    : type === "ai"
+      ? report.dataset.aiUrl
+      : report.dataset.similarityUrl;
 
   if (!url) {
-    showToast("Report PDF is not available.");
+    showToast(
+      type === "viewer"
+        ? "EliteWorks viewer link is not available."
+        : "Report PDF is not available."
+    );
     return;
   }
 
@@ -432,116 +478,320 @@ function renderReports(reports) {
         </td>
       </tr>
     `;
-
     return;
   }
 
   table.innerHTML = reports.map(report => {
     const id = String(report._id || report.id || "");
-
     const safeId = escapeHtml(id);
     const name = escapeHtml(getReportName(report));
     const date = escapeHtml(formatDate(getReportDate(report)));
 
-    const aiReport = report.aiReport || {};
-    const plagReport = report.plagReport || {};
-
-    const aiUrl = getReportUrl(aiReport);
-    const similarityUrl = getReportUrl(plagReport);
-
-    const aiCompleted = Boolean(aiUrl);
-    const plagCompleted = Boolean(similarityUrl);
-
     const aiScore = getReportScore(report, "ai");
-    const plagScore = getReportScore(report, "plag");
+    const similarityScore = getReportScore(report, "plag");
 
-    const aiText = aiScore || (
-      aiCompleted ? "Completed" : "Pending"
+    const aiUrl = getReportUrl(report.aiReport);
+    const similarityUrl = getReportUrl(report.plagReport);
+    const viewerUrl = getViewerUrl(report);
+
+    const expired = isReportExpired(report);
+    const completed = report.status === "completed";
+
+    const aiReady = Boolean(
+      aiScore ||
+      aiUrl ||
+      report.aiReportAvailable
     );
 
-    const similarityText = plagScore || (
-      plagCompleted ? "Completed" : "Pending"
+    const similarityReady = Boolean(
+      similarityScore ||
+      similarityUrl ||
+      report.similarityReportAvailable
     );
 
-    const overallCompleted = aiCompleted && plagCompleted;
+    const score = (label, value, klass) => {
+      const n = value
+        ? Number.parseFloat(value)
+        : 0;
+
+      const pct = Number.isFinite(n)
+        ? Math.max(0, Math.min(100, n))
+        : 0;
+
+      return `
+        <div class="px-score ${klass}">
+          <span class="px-score-label">${label}</span>
+
+          <span
+            class="px-score-ring"
+            style="--pct:${pct}"
+          >
+            <b>${value || "—"}</b>
+          </span>
+        </div>
+      `;
+    };
+
+    const status = expired
+      ? "Expired"
+      : completed
+        ? "Completed"
+        : report.status === "failed"
+          ? "Failed"
+          : "Processing";
+
+    const statusClass = expired
+      ? "expired"
+      : completed
+        ? "completed"
+        : report.status === "failed"
+          ? "failed"
+          : "processing";
 
     return `
       <tr
+        class="px-report-row"
         data-report-id="${safeId}"
         data-ai-url="${escapeHtml(aiUrl || "")}"
         data-similarity-url="${escapeHtml(similarityUrl || "")}"
+        data-viewer-url="${escapeHtml(viewerUrl || "")}"
       >
+        <td colspan="5">
+          <div class="px-report-card">
 
-        <td class="document-cell" title="${name}">
-          ${name}
-        </td>
+            <div class="px-document">
+              <span class="px-file-icon">▤</span>
 
-        <td>
-          <span class="report-status ${aiCompleted ? "completed" : "pending"}">
-            ${escapeHtml(aiText)}
-          </span>
-        </td>
+              <div class="px-doc-copy">
+                <strong title="${name}">
+                  ${name}
+                </strong>
 
-        <td>
-          <span class="report-status ${plagCompleted ? "completed" : "pending"}">
-            ${escapeHtml(similarityText)}
-          </span>
-        </td>
+                <small>${date}</small>
+              </div>
+            </div>
 
-        <td>${date}</td>
+            ${score(
+              "Similarity",
+              similarityScore || (similarityReady ? "—" : null),
+              "similarity"
+            )}
 
-        <td class="report-actions">
+            ${score(
+              "AI",
+              aiScore || (aiReady ? "—" : null),
+              "ai"
+            )}
 
-          ${
-            aiCompleted
-              ? `
-                <button
-                  type="button"
-                  class="report-download-btn"
-                  onclick="openReport('${safeId}', 'ai')"
-                >
-                  View AI Report
-                </button>
-              `
-              : `
-                <span class="report-status pending">
-                  AI Pending
-                </span>
-              `
-          }
+            <span class="px-status ${statusClass}">
+              <i></i>
+              ${status}
+            </span>
 
-          ${
-            plagCompleted
-              ? `
-                <button
-                  type="button"
-                  class="report-download-btn"
-                  onclick="openReport('${safeId}', 'similarity')"
-                >
-                  View Similarity
-                </button>
-              `
-              : `
-                <span class="report-status pending">
-                  Similarity Pending
-                </span>
-              `
-          }
+            <button
+              type="button"
+              class="px-view-btn"
+              ${viewerUrl ? "" : "disabled"}
+              onclick="openReport('${safeId}', 'viewer')"
+            >
+              ↗ View
+            </button>
 
-          ${
-            overallCompleted
-              ? ""
-              : `
-                <span class="report-status pending">
-                  Processing
-                </span>
-              `
-          }
-
+          </div>
         </td>
       </tr>
     `;
   }).join("");
+
+  // Inject dashboard row styles once.
+  if (!document.getElementById("px-report-styles")) {
+    const style = document.createElement("style");
+
+    style.id = "px-report-styles";
+
+    style.textContent = `
+      #reportTable .px-report-row > td {
+        padding: 7px 10px;
+      }
+
+      .px-report-card {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        min-height: 72px;
+        padding: 12px 16px;
+        border: 1px solid rgba(255,255,255,.1);
+        border-radius: 16px;
+        background: rgba(255,255,255,.035);
+        box-sizing: border-box;
+      }
+
+      .px-document {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        flex: 1 1 300px;
+        min-width: 0;
+      }
+
+      .px-file-icon {
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(255,255,255,.12);
+        border-radius: 12px;
+        color: #46b8ee;
+        font-size: 23px;
+      }
+
+      .px-doc-copy {
+        min-width: 0;
+      }
+
+      .px-doc-copy strong {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 14px;
+      }
+
+      .px-doc-copy small {
+        display: block;
+        margin-top: 4px;
+        color: #9297a2;
+        font-size: 12px;
+      }
+
+      .px-score {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        white-space: nowrap;
+        font-weight: 650;
+      }
+
+      .px-score-label {
+        color: #55baf1;
+      }
+
+      .px-score.ai .px-score-label {
+        color: #35c4d8;
+      }
+
+      .px-score-ring {
+        --pct: 0;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(
+            closest-side,
+            #17191f 78%,
+            transparent 80%
+          ),
+          conic-gradient(
+            #38bdf8 calc(var(--pct) * 1%),
+            rgba(100,116,139,.22) 0
+          );
+        border: 1px solid rgba(56,189,248,.18);
+        font-size: 12px;
+        color: #e5edf5;
+      }
+
+      .px-score.ai .px-score-ring {
+        background:
+          radial-gradient(
+            closest-side,
+            #17191f 78%,
+            transparent 80%
+          ),
+          conic-gradient(
+            #28c6d5 calc(var(--pct) * 1%),
+            rgba(100,116,139,.22) 0
+          );
+      }
+
+      .px-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 22px;
+        font-size: 13px;
+        white-space: nowrap;
+        background: rgba(34,197,94,.1);
+        color: #4ade80;
+      }
+
+      .px-status i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .px-status.expired {
+        color: #fb923c;
+        background: rgba(249,115,22,.1);
+      }
+
+      .px-status.processing {
+        color: #60a5fa;
+        background: rgba(59,130,246,.1);
+      }
+
+      .px-status.failed {
+        color: #f87171;
+        background: rgba(239,68,68,.1);
+      }
+
+      .px-view-btn {
+        border: 1px solid rgba(56,189,248,.35);
+        border-radius: 10px;
+        padding: 10px 16px;
+        color: #38bdf8;
+        background: transparent;
+        font-weight: 650;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .px-view-btn:disabled {
+        opacity: .4;
+        cursor: not-allowed;
+      }
+
+      @media(max-width:760px) {
+        .px-report-card {
+          flex-wrap: wrap;
+          gap: 12px;
+        }
+
+        .px-document {
+          flex-basis: 100%;
+        }
+
+        .px-score {
+          flex: 1;
+        }
+
+        .px-status {
+          padding: 8px 12px;
+        }
+
+        .px-view-btn {
+          margin-left: auto;
+        }
+      }
+    `;
+
+    document.head.appendChild(style);
+  }
 }
 
 /* ======================================================
