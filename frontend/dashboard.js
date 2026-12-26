@@ -1,5 +1,9 @@
 
-import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+import {
+  initializeApp,
+  getApps
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+
 import {
   getAuth,
   onAuthStateChanged,
@@ -50,8 +54,10 @@ function escapeHtml(value) {
 
 function showToast(message) {
   const toast = document.createElement("div");
+
   toast.className = "toast-message";
   toast.textContent = message;
+
   document.body.appendChild(toast);
 
   requestAnimationFrame(() => {
@@ -95,6 +101,7 @@ async function apiRequest(url, options = {}) {
 
   const makeRequest = (authToken) => {
     const headers = new Headers(options.headers || {});
+
     headers.set("Authorization", `Bearer ${authToken}`);
 
     return fetch(url, {
@@ -105,7 +112,6 @@ async function apiRequest(url, options = {}) {
 
   let response = await makeRequest(token);
 
-  // Refresh token once if authentication has expired.
   if (response.status === 401) {
     token = await user.getIdToken(true);
     response = await makeRequest(token);
@@ -161,19 +167,16 @@ async function loadUserStatus() {
 
     const credits = Number(data.credits ?? 0);
 
-    // Main quota display
     const creditsElement = $("credits");
     if (creditsElement) {
       creditsElement.textContent = credits;
     }
 
-    // Mobile credit display
     const mobileCredits = $("creditsMobile");
     if (mobileCredits) {
       mobileCredits.textContent = credits;
     }
 
-    // Older dashboard ID support
     const oldCreditItem = $("creditItem");
     if (oldCreditItem) {
       oldCreditItem.textContent = `Credits: ${credits}`;
@@ -184,7 +187,6 @@ async function loadUserStatus() {
       oldMobileItem.textContent = `Credits: ${credits}`;
     }
 
-    // Account panel
     const accountCredits = $("accCredits");
     if (accountCredits) {
       accountCredits.textContent = credits;
@@ -195,7 +197,6 @@ async function loadUserStatus() {
       accountEmail.textContent = currentUser.email || "—";
     }
 
-    // Expiry date, if provided by API
     const expiryElement = $("expiryDate");
 
     if (expiryElement && data.expiresAt) {
@@ -249,7 +250,6 @@ async function loadUserReports(page = currentPage) {
 
     console.log("Reports API response:", result);
 
-    // Supports both array and paginated API responses.
     const reports = Array.isArray(result)
       ? result
       : Array.isArray(result.reports)
@@ -344,17 +344,75 @@ function getReportScore(report, type) {
     : `${value}%`;
 }
 
+/* ======================================================
+   REPORT URL HELPERS
+====================================================== */
+
+function getReportUrl(reportData) {
+  if (!reportData) return null;
+
+  const possibleUrls = [
+    reportData.storedName,
+    reportData.url,
+    reportData.fileUrl,
+    reportData.downloadUrl
+  ];
+
+  for (const value of possibleUrls) {
+    if (typeof value !== "string" || !value.trim()) {
+      continue;
+    }
+
+    try {
+      const parsed = new URL(value);
+
+      // Only allow HTTP/HTTPS report URLs.
+      if (
+        parsed.protocol === "https:" ||
+        parsed.protocol === "http:"
+      ) {
+        return parsed.href;
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
+}
+
 function isReportCompleted(report, type) {
   const reportData = type === "ai"
     ? report.aiReport
     : report.plagReport;
 
-  return Boolean(
-    reportData?.storedName ||
-    reportData?.url ||
-    reportData?.fileUrl ||
-    reportData?.downloadUrl
+  return Boolean(getReportUrl(reportData));
+}
+
+/* ======================================================
+   OPEN REPORT
+====================================================== */
+
+function openReport(reportId, type) {
+  const report = document.querySelector(
+    `[data-report-id="${CSS.escape(reportId)}"]`
   );
+
+  if (!report) {
+    showToast("Report information not found.");
+    return;
+  }
+
+  const url = type === "ai"
+    ? report.dataset.aiUrl
+    : report.dataset.similarityUrl;
+
+  if (!url) {
+    showToast("Report PDF is not available.");
+    return;
+  }
+
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 /* ======================================================
@@ -374,17 +432,25 @@ function renderReports(reports) {
         </td>
       </tr>
     `;
+
     return;
   }
 
   table.innerHTML = reports.map(report => {
-    const id = report._id || report.id || "";
+    const id = String(report._id || report.id || "");
 
+    const safeId = escapeHtml(id);
     const name = escapeHtml(getReportName(report));
     const date = escapeHtml(formatDate(getReportDate(report)));
 
-    const aiCompleted = isReportCompleted(report, "ai");
-    const plagCompleted = isReportCompleted(report, "plag");
+    const aiReport = report.aiReport || {};
+    const plagReport = report.plagReport || {};
+
+    const aiUrl = getReportUrl(aiReport);
+    const similarityUrl = getReportUrl(plagReport);
+
+    const aiCompleted = Boolean(aiUrl);
+    const plagCompleted = Boolean(similarityUrl);
 
     const aiScore = getReportScore(report, "ai");
     const plagScore = getReportScore(report, "plag");
@@ -400,7 +466,12 @@ function renderReports(reports) {
     const overallCompleted = aiCompleted && plagCompleted;
 
     return `
-      <tr>
+      <tr
+        data-report-id="${safeId}"
+        data-ai-url="${escapeHtml(aiUrl || "")}"
+        data-similarity-url="${escapeHtml(similarityUrl || "")}"
+      >
+
         <td class="document-cell" title="${name}">
           ${name}
         </td>
@@ -419,10 +490,54 @@ function renderReports(reports) {
 
         <td>${date}</td>
 
-        <td>
-          <span class="report-status ${overallCompleted ? "completed" : "pending"}">
-            ${overallCompleted ? "Completed" : "Processing"}
-          </span>
+        <td class="report-actions">
+
+          ${
+            aiCompleted
+              ? `
+                <button
+                  type="button"
+                  class="report-download-btn"
+                  onclick="openReport('${safeId}', 'ai')"
+                >
+                  View AI Report
+                </button>
+              `
+              : `
+                <span class="report-status pending">
+                  AI Pending
+                </span>
+              `
+          }
+
+          ${
+            plagCompleted
+              ? `
+                <button
+                  type="button"
+                  class="report-download-btn"
+                  onclick="openReport('${safeId}', 'similarity')"
+                >
+                  View Similarity
+                </button>
+              `
+              : `
+                <span class="report-status pending">
+                  Similarity Pending
+                </span>
+              `
+          }
+
+          ${
+            overallCompleted
+              ? ""
+              : `
+                <span class="report-status pending">
+                  Processing
+                </span>
+              `
+          }
+
         </td>
       </tr>
     `;
@@ -436,7 +551,6 @@ function renderReports(reports) {
 function renderPagination(totalCount) {
   const info = $("paginationInfo");
   const pagination = $("pagination");
-
   const wrapper = $("paginationWrapper");
 
   const start = totalCount === 0
@@ -471,7 +585,8 @@ function renderPagination(totalCount) {
     <button
       type="button"
       ${currentPage <= 1 ? "disabled" : ""}
-      onclick="changeReportPage(${currentPage - 1})">
+      onclick="changeReportPage(${currentPage - 1})"
+    >
       Previous
     </button>
   `;
@@ -481,7 +596,8 @@ function renderPagination(totalCount) {
       <button
         type="button"
         class="${page === currentPage ? "active" : ""}"
-        onclick="changeReportPage(${page})">
+        onclick="changeReportPage(${page})"
+      >
         ${page}
       </button>
     `;
@@ -491,7 +607,8 @@ function renderPagination(totalCount) {
     <button
       type="button"
       ${currentPage >= totalPages ? "disabled" : ""}
-      onclick="changeReportPage(${currentPage + 1})">
+      onclick="changeReportPage(${currentPage + 1})"
+    >
       Next
     </button>
   `;
@@ -566,6 +683,7 @@ if (uploadForm) {
       uploadForm.reset();
 
       const selectedFile = $("selectedFileName");
+
       if (selectedFile) {
         selectedFile.textContent = "No file selected";
       }
@@ -584,8 +702,10 @@ if (uploadForm) {
     } finally {
       if (uploadButton) {
         uploadButton.disabled = false;
+
         uploadButton.innerHTML =
-          originalButtonText || 'Submit for analysis <span>→</span>';
+          originalButtonText ||
+          'Submit for analysis <span>→</span>';
       }
     }
   });
@@ -600,7 +720,6 @@ const fileInput = $("fileInput");
 if (fileInput) {
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
-
     const selectedFile = $("selectedFileName");
 
     if (selectedFile) {
@@ -642,6 +761,7 @@ async function logout() {
     }
 
     await signOut(auth);
+
     window.location.href = "/login.html";
 
   } catch (error) {
@@ -651,10 +771,11 @@ async function logout() {
 }
 
 /* ======================================================
-   GLOBAL FUNCTIONS FOR HTML BUTTONS
+   GLOBAL FUNCTIONS
 ====================================================== */
 
 window.loadUserStatus = loadUserStatus;
 window.loadUserReports = loadUserReports;
 window.changeReportPage = changeReportPage;
+window.openReport = openReport;
 window.logout = logout;
