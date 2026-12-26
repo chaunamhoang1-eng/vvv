@@ -3,225 +3,284 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08090d">
   <title>Turnitin Similarity & AI Check – PlagX</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
   <link rel="stylesheet" href="/dashboard.css">
 </head>
 
 <body class="study-dashboard">
 
-  <header class="study-topbar">
-    <a class="study-brand" href="/dashboard1.html">
-      <span class="brand-mark">P</span>
-      <span>plagx<span class="brand-muted">detector</span></span>
-    </a>
+<header class="study-topbar">
+  <a class="study-brand" href="/dashboard1.html">
+    <span class="brand-mark">P</span>
+    <span>plagx<span class="brand-muted">detector</span></span>
+  </a>
 
-    <nav class="study-nav">
-      <a class="nav-icon active" href="/dashboard.html" title="Dashboard">⌂</a>
-      <a class="nav-icon" href="#upload" title="Turnitin Check">↗</a>
-      <a class="nav-icon purple" href="/humanize" title="Humanizer">✦</a>
-      <a class="nav-icon" href="#history" title="Submission History">◷</a>
-      <button class="nav-icon" type="button" onclick="openAccount()" title="My Account">♙</button>
-    </nav>
+  <nav class="study-nav" aria-label="Main navigation">
+    <a class="nav-icon active" href="/dashboard.html" title="Dashboard">⌂</a>
+    <a class="nav-icon" href="#upload" title="Turnitin Check">↗</a>
+    <a class="nav-icon purple" href="/humanize" title="Humanizer">✦</a>
+    <a class="nav-icon" href="#history" title="Submission History">◷</a>
+    <button class="nav-icon" type="button" onclick="openAccount()" title="My Account">♙</button>
+  </nav>
 
-    <div class="topbar-actions">
-      <button class="top-icon" type="button" onclick="toggleTheme()" id="desktopThemeSwitch">
-        <span id="desktopThemeIcon">☾</span>
-        <span id="desktopThemeText">Dark</span>
-      </button>
-      <button class="top-icon logout-top" type="button" onclick="logout()" title="Logout">↗</button>
-    </div>
-  </header>
+  <div class="topbar-actions">
+    <button class="top-icon" type="button" onclick="toggleTheme()" id="desktopThemeSwitch">
+      <span id="desktopThemeIcon">🌙</span>
+      <span id="desktopThemeText">Dark</span>
+    </button>
+    <button class="top-icon logout-top" type="button" onclick="logout()" title="Logout">↗</button>
+  </div>
+</header>
 
-  <main class="study-main">
+<main class="study-main">
 
-    <div class="page-kicker">
-      <span class="kicker-line"></span>
-      <span>TURNITIN WORKSPACE</span>
-    </div>
-
-    <section class="page-heading">
-      <div>
-        <h1>Turnitin Similarity & AI Check</h1>
-        <p>Upload a document to measure similarity and AI detection scores in minutes.</p>
-      </div>
-
-      <div class="quota-pill">
-        <span class="quota-dot"></span>
-        <span class="quota-name">TURNITIN QUOTA</span>
-        <span class="quota-label">AVAILABLE CREDITS</span>
-        <strong id="credits">—</strong>
-        <span class="quota-extra">PlagX credits</span>
-        <button type="button" class="quota-refresh" onclick="loadUserStatus()" title="Refresh credits">⟳</button>
-      </div>
-    </section>
-
-    <section class="upload-panel-study" id="upload">
-      <div class="upload-panel-heading">
-        <div>
-          <h2>Check your document</h2>
-          <p>Upload a file to measure similarity and AI detection scores.</p>
-        </div>
-        <span class="secure-pill">♧ &nbsp;Private & secure</span>
-      </div>
-
-      <form id="uploadForm" enctype="multipart/form-data">
-        <label class="drop-zone" for="fileInput" id="dropZone">
-          <span class="upload-symbol">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2"/>
-            </svg>
-          </span>
-
-          <strong>Drag & drop your document</strong>
-          <span class="drop-subtitle">or tap to browse files</span>
-
-          <span class="file-tags">
-            <span>DOCX</span>
-            <span>DOC</span>
-            <span>TXT</span>
-          </span>
-
-          <span class="browse-button">Browse files</span>
-          <span class="selected-file" id="selectedFileName">No file selected</span>
-
-          <input
-            type="file"
-            id="fileInput"
-            name="file"
-            accept=".doc,.docx,.txt"
-            required
-          >
-        </label>
-
-        <div class="upload-form-footer">
-          <span class="privacy-note">♧ Files are handled securely for your report.</span>
-          <button type="submit" class="submit-analysis" id="uploadButton">
-            Submit for analysis <span>→</span>
-          </button>
-        </div>
-      </form>
-    </section>
-
-    <section class="report-settings">
-      <details>
-        <summary>
-          <span>☷</span>
-          Report Settings
-          <span class="settings-chevron">⌄</span>
-        </summary>
-        <div class="settings-content">
-          Your existing report processing settings are applied automatically.
-        </div>
-      </details>
-    </section>
-
-    <section class="history-section results-section" id="history">
-      <div class="history-heading">
-        <div>
-          <h2>Submission History</h2>
-          <p>View and manage your Turnitin submissions</p>
-        </div>
-        <span class="history-count" id="historyCount">YOUR REPORTS</span>
-      </div>
-
-      <div class="report-list" id="reportList">
-        <div class="report-loading" id="reportTable">
-          Loading submissions...
-        </div>
-      </div>
-
-      <div id="paginationWrapper" class="pagination-wrapper">
-        <div class="pagination-info" id="paginationInfo">Showing 0–0 of 0</div>
-        <div class="pagination" id="pagination"></div>
-      </div>
-    </section>
-
-  </main>
-
-  <aside class="mobile-drawer" id="mobileDrawer">
-    <h3 class="drawer-title">
-      <a href="/dashboard1.html">plagxdetector.com</a>
-    </h3>
-    <a class="active" href="/dashboard.html">Dashboard</a>
-    <a id="creditItemMobile">Credits: <span id="creditsMobile">—</span></a>
-    <a href="javascript:void(0)" onclick="redirectToPurchase()">Purchase / Plans</a>
-    <a href="/purchase-history.html">🧾 Purchase History</a>
-    <a href="/humanize">✍️ Humanize Text</a>
-    <a href="javascript:void(0)" onclick="openAccount()">My Account</a>
-    <a href="javascript:void(0)" onclick="logout()">Sign Out</a>
-  </aside>
-
-  <div class="drawer-overlay" id="overlay" onclick="closeDrawer()"></div>
-
-  <div class="account-panel" id="accountPanel">
-    <div class="account-header">
-      <h3>My Account</h3>
-      <button class="close-btn" type="button" onclick="closeAccount()">×</button>
-    </div>
-    <div class="account-body">
-      <p><strong>Email</strong><br><span id="accEmail">—</span></p>
-      <p><strong>Credits</strong><br><span id="accCredits">—</span></p>
-      <button class="danger-btn" type="button">Delete My Account</button>
-    </div>
+  <div class="page-kicker">
+    <span class="kicker-line"></span>
+    <span>TURNITIN WORKSPACE</span>
   </div>
 
-  <script>
-    function updateThemeButton() {
-      const light = document.body.classList.contains("light");
-      const icon = document.getElementById("desktopThemeIcon");
-      const text = document.getElementById("desktopThemeText");
+  <section class="page-heading">
+    <div class="heading-copy">
+      <h1>Turnitin Similarity & AI Check</h1>
+      <p>Upload a document to measure similarity and AI detection scores in minutes.</p>
+    </div>
 
-      if (icon) icon.textContent = light ? "☀️" : "🌙";
-      if (text) text.textContent = light ? "Light" : "Dark";
+    <div class="quota-pill">
+      <div class="quota-top">
+        <span class="quota-dot"></span>
+        <span class="quota-name">TURNITIN QUOTA</span>
+      </div>
+      <span class="quota-label">AVAILABLE CREDITS</span>
+      <strong id="credits">—</strong>
+      <span class="quota-extra">PlagX credits</span>
+      <button type="button" class="quota-refresh" onclick="loadUserStatus()" title="Refresh credits">⟳</button>
+    </div>
+  </section>
+
+  <section class="upload-panel-study" id="upload">
+    <div class="upload-panel-heading">
+      <div>
+        <h2>Check your document</h2>
+        <p>Upload a file to measure similarity and AI detection scores.</p>
+      </div>
+      <span class="secure-pill">♧ &nbsp;Private & secure</span>
+    </div>
+
+    <form id="uploadForm" enctype="multipart/form-data">
+      <label class="drop-zone" for="fileInput" id="dropZone">
+
+        <span class="upload-symbol">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2"/>
+          </svg>
+        </span>
+
+        <strong>Drag & drop your document</strong>
+        <span class="drop-subtitle">or tap to browse files</span>
+
+        <span class="file-tags">
+          <span>DOCX</span>
+          <span>DOC</span>
+          <span>TXT</span>
+        </span>
+
+        <span class="browse-button">Browse files</span>
+        <span class="selected-file" id="selectedFileName">No file selected</span>
+
+        <input
+          type="file"
+          id="fileInput"
+          name="file"
+          accept=".doc,.docx,.txt"
+          required
+        >
+      </label>
+
+      <div class="upload-form-footer">
+        <span class="privacy-note">♧ Files are handled securely for your report.</span>
+        <button type="submit" class="submit-analysis" id="uploadButton">
+          Submit for analysis <span>→</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="report-settings">
+    <details>
+      <summary>
+        <span>☷</span>
+        Report Settings
+        <span class="settings-chevron">⌄</span>
+      </summary>
+      <div class="settings-content">
+        Your existing report processing settings are applied automatically.
+      </div>
+    </details>
+  </section>
+
+  <section class="history-section results-section" id="history">
+    <div class="history-heading">
+      <div>
+        <h2>Submission History</h2>
+        <p>View and manage your Turnitin submissions</p>
+      </div>
+      <span class="history-count" id="historyCount">YOUR REPORTS</span>
+    </div>
+
+    <div class="history-table-wrap">
+      <table class="history-table" aria-label="Submission history">
+        <thead>
+          <tr>
+            <th>DOCUMENT</th>
+            <th>AI</th>
+            <th>SIMILARITY</th>
+            <th>SUBMITTED</th>
+            <th>STATUS</th>
+            <th>ACTIONS</th>
+          </tr>
+        </thead>
+
+        <tbody id="reportTable">
+          <tr>
+            <td colspan="6" class="loading-cell">Loading submissions...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="paginationWrapper" class="pagination-wrapper">
+      <div class="pagination-info" id="paginationInfo">Showing 0–0 of 0</div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </section>
+
+</main>
+
+<aside class="mobile-drawer" id="mobileDrawer">
+  <h3 class="drawer-title">
+    <a href="/dashboard1.html">plagxdetector.com</a>
+  </h3>
+  <a class="active" href="/dashboard.html">Dashboard</a>
+  <a id="creditItemMobile">Credits: <span id="creditsMobile">—</span></a>
+  <a href="javascript:void(0)" onclick="redirectToPurchase()">Purchase / Plans</a>
+  <a href="/purchase-history.html">🧾 Purchase History</a>
+  <a href="/humanize">✍️ Humanize Text</a>
+  <a href="javascript:void(0)" onclick="openAccount()">My Account</a>
+  <a href="javascript:void(0)" onclick="logout()">Sign Out</a>
+</aside>
+
+<div class="drawer-overlay" id="overlay" onclick="closeDrawer()"></div>
+
+<div class="account-panel" id="accountPanel">
+  <div class="account-header">
+    <h3>My Account</h3>
+    <button class="close-btn" type="button" onclick="closeAccount()">×</button>
+  </div>
+
+  <div class="account-body">
+    <p><strong>Email</strong><br><span id="accEmail">—</span></p>
+    <p><strong>Credits</strong><br><span id="accCredits">—</span></p>
+    <button class="danger-btn" type="button">Delete My Account</button>
+  </div>
+</div>
+
+<script>
+function updateThemeButton() {
+  const light = document.body.classList.contains("light");
+  const icon = document.getElementById("desktopThemeIcon");
+  const text = document.getElementById("desktopThemeText");
+
+  if (icon) icon.textContent = light ? "☀️" : "🌙";
+  if (text) text.textContent = light ? "Light" : "Dark";
+}
+
+function toggleTheme() {
+  const light = document.body.classList.toggle("light");
+  localStorage.setItem("theme", light ? "light" : "dark");
+  updateThemeButton();
+}
+
+function initTheme() {
+  document.body.classList.toggle("light", localStorage.getItem("theme") === "light");
+  updateThemeButton();
+}
+
+function openDrawer() {
+  document.getElementById("mobileDrawer")?.classList.add("open");
+  document.getElementById("overlay")?.classList.add("show");
+}
+
+function closeDrawer() {
+  document.getElementById("mobileDrawer")?.classList.remove("open");
+  document.getElementById("overlay")?.classList.remove("show");
+}
+
+function openAccount() {
+  document.getElementById("accountPanel")?.classList.add("open");
+}
+
+function closeAccount() {
+  document.getElementById("accountPanel")?.classList.remove("open");
+}
+
+function redirectToPurchase() {
+  window.location.href = "https://unlocks.sell.app/";
+}
+
+function loadUserStatus() {
+  window.dispatchEvent(new CustomEvent("plagx:refresh-status"));
+}
+
+function initFilePicker() {
+  const input = document.getElementById("fileInput");
+  const label = document.getElementById("selectedFileName");
+  const zone = document.getElementById("dropZone");
+
+  if (!input || !label || !zone) return;
+
+  input.addEventListener("change", () => {
+    label.textContent = input.files?.[0]?.name || "No file selected";
+  });
+
+  ["dragenter", "dragover"].forEach(eventName => {
+    zone.addEventListener(eventName, event => {
+      event.preventDefault();
+      zone.classList.add("drag-over");
+    });
+  });
+
+  ["dragleave", "drop"].forEach(eventName => {
+    zone.addEventListener(eventName, event => {
+      event.preventDefault();
+      zone.classList.remove("drag-over");
+    });
+  });
+
+  zone.addEventListener("drop", event => {
+    const files = event.dataTransfer?.files;
+    if (!files?.length) return;
+
+    try {
+      const transfer = new DataTransfer();
+      transfer.items.add(files[0]);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    } catch (error) {
+      console.warn("Could not assign dropped file:", error);
     }
+  });
+}
 
-    function toggleTheme() {
-      const light = document.body.classList.toggle("light");
-      localStorage.setItem("theme", light ? "light" : "dark");
-      updateThemeButton();
-    }
+initTheme();
+initFilePicker();
+</script>
 
-    function initTheme() {
-      document.body.classList.toggle("light", localStorage.getItem("theme") === "light");
-      updateThemeButton();
-    }
-
-    function openDrawer() {
-      document.getElementById("mobileDrawer")?.classList.add("open");
-      document.getElementById("overlay")?.classList.add("show");
-    }
-
-    function closeDrawer() {
-      document.getElementById("mobileDrawer")?.classList.remove("open");
-      document.getElementById("overlay")?.classList.remove("show");
-    }
-
-    function openAccount() {
-      document.getElementById("accountPanel")?.classList.add("open");
-    }
-
-    function closeAccount() {
-      document.getElementById("accountPanel")?.classList.remove("open");
-    }
-
-    function redirectToPurchase() {
-      window.location.href = "https://unlocks.sell.app/";
-    }
-
-    function loadUserStatus() {
-      window.dispatchEvent(new CustomEvent("plagx:refresh-status"));
-    }
-
-    initTheme();
-  </script>
-
-  <script type="module" src="/dashboard.js"></script>
+<script type="module" src="/dashboard.js"></script>
 </body>
 </html>
