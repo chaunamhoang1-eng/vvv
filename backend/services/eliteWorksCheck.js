@@ -158,10 +158,33 @@ export async function processEliteWorks(orderId) {
     } else {
       // Provider documents same Idempotency-Key retries as non-billable duplicates.
       check = await submitCheck(order);
-      order.providerCheckId = check.id;
-      await ApiOrder.updateOne({ _id: order._id }, { $set: {
-        providerCheckId: check.id, providerStatus: check.status || "processing"
-      } });
+
+const checkId = check?.id;
+
+if (!checkId) {
+  throw new Error(
+    "EliteWorks has not returned a check ID. Will retry using the same idempotency key."
+  );
+}
+
+const saved = await ApiOrder.updateOne(
+  { _id: order._id, processing: true },
+  {
+    $set: {
+      providerCheckId: checkId,
+      providerStatus: check.status || "processing",
+      processingStartedAt: new Date()
+    }
+  }
+);
+
+if (saved.matchedCount !== 1) {
+  throw new Error("Could not save EliteWorks check ID to API order");
+}
+
+// Update in-memory order before polling.
+order.providerCheckId = checkId;
+order.providerStatus = check.status || "processing";
     }
 
     for (let poll = 0; check.status === "processing" && poll < MAX_POLLS; poll++) {
