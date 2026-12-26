@@ -51,6 +51,7 @@ const orderSchema = new mongoose.Schema(
       default: false
     },
 
+    // Website upload reserves the credit in routes/upload.js.
     creditDeducted: {
       type: Boolean,
       default: false
@@ -61,12 +62,39 @@ const orderSchema = new mongoose.Schema(
       default: 0
     },
 
+    // EliteWorks reconciliation fields (website orders only).
+    providerCheckId: {
+      type: String,
+      default: null,
+      index: true
+    },
+    providerStatus: {
+      type: String,
+      default: null
+    },
+    idempotencyKey: {
+      type: String,
+      default: null
+    },
+    processingStartedAt: {
+      type: Date,
+      default: null
+    },
+    lastPolledAt: {
+      type: Date,
+      default: null
+    },
+    errorMessage: {
+      type: String,
+      default: null
+    },
+
     completedAt: {
       type: Date
     },
 
     completedBy: {
-      type: String,  // "api" | "admin1" | "system"
+      type: String,
       default: null
     },
 
@@ -86,7 +114,7 @@ const orderSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Prevent duplicate orders for same file
+// Prevent duplicate orders for same file.
 orderSchema.index(
   { email: 1, fileURL: 1 },
   { unique: true }
