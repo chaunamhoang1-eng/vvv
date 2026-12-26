@@ -1,27 +1,56 @@
 
 import {
+  initializeApp,
+  getApps
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+
+import {
   getAuth,
   onAuthStateChanged,
   signOut
 } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
 
 /* ======================================================
-   INITIALIZATION
+   FIREBASE
 ====================================================== */
 
-const auth = getAuth();
+const firebaseConfig = {
+  apiKey: "AIzaSyAbvVgUW6H3sJBY3Sng7JSCzyBFN1PxrnQ",
+  authDomain: "login-98c26.firebaseapp.com",
+  projectId: "login-98c26",
+  storageBucket: "login-98c26.firebasestorage.app",
+  messagingSenderId: "199892612420",
+  appId: "1:199892612420:web:db0aeb5bd145f335955311"
+};
 
-let firebaseToken = null;
-let autoRefreshInterval = null;
-let reportExpiryInterval = null;
+const app = getApps().length
+  ? getApps()[0]
+  : initializeApp(firebaseConfig);
 
-let currentReportPage = 1;
+const auth = getAuth(app);
+
+/* ======================================================
+   CONFIGURATION
+====================================================== */
+
 const REPORTS_PER_PAGE = 5;
 
+let currentReportPage = 1;
 let totalReportPages = 1;
 let totalReportCount = 0;
 
+let currentReports = [];
+let firebaseToken = null;
+let autoRefreshInterval = null;
 let isUploading = false;
+
+/* ======================================================
+   DOM HELPERS
+====================================================== */
+
+const $ = id => document.getElementById(id);
+
+const reportTable = $("reportTable");
 
 /* ======================================================
    TOAST
@@ -33,55 +62,69 @@ function showToast(message) {
   toast.className = "toast-message";
   toast.textContent = message;
 
-  document.body.appendChild(toast);
-
-  requestAnimationFrame(() => {
-    toast.style.opacity = "1";
+  Object.assign(toast.style, {
+    position: "fixed",
+    bottom: "25px",
+    right: "25px",
+    zIndex: "99999",
+    padding: "13px 20px",
+    borderRadius: "10px",
+    background: "#242434",
+    color: "#fff",
+    border: "1px solid #45455c",
+    boxShadow: "0 8px 30px #0005"
   });
 
-  setTimeout(() => {
-    toast.style.opacity = "0";
+  document.body.appendChild(toast);
 
-    setTimeout(() => toast.remove(), 400);
-  }, 3000);
+  setTimeout(() => toast.remove(), 3000);
 }
 
 /* ======================================================
-   TOAST AND LEGACY STYLES
+   FIREBASE TOKEN
 ====================================================== */
 
-const toastStyle = document.createElement("style");
+async function getFirebaseToken(forceRefresh = false) {
+  const user = auth.currentUser;
 
-toastStyle.textContent = `
-.toast-message {
-  position: fixed;
-  bottom: 25px;
-  right: 25px;
-  background: #167bb0;
-  color: white;
-  padding: 12px 18px;
-  border-radius: 9px;
-  font-size: 14px;
-  box-shadow: 0 4px 15px rgba(0,0,0,.25);
-  opacity: 0;
-  transition: opacity .3s ease;
-  z-index: 99999;
+  if (!user) {
+    throw new Error("User is not authenticated.");
+  }
+
+  firebaseToken = await user.getIdToken(forceRefresh);
+
+  return firebaseToken;
 }
-`;
-
-document.head.appendChild(toastStyle);
 
 /* ======================================================
-   HELPERS
+   AUTHENTICATED FETCH
 ====================================================== */
 
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+async function authFetch(url, options = {}) {
+  const token = await getFirebaseToken();
+
+  const headers = new Headers(options.headers || {});
+
+  headers.set("Authorization", `Bearer ${token}`);
+
+  return fetch(url, {
+    ...options,
+    headers
+  });
+}
+
+/* ======================================================
+   SAFE HELPERS
+====================================================== */
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
 }
 
 function getPercentage(value) {
@@ -97,15 +140,15 @@ function getPercentage(value) {
     return null;
   }
 
-  return Math.min(100, Math.max(0, number));
+  return Math.max(0, Math.min(100, number));
 }
 
 function formatPercentage(value) {
-  const number = getPercentage(value);
+  const percentage = getPercentage(value);
 
-  return number === null
+  return percentage === null
     ? "—"
-    : `${number}%`;
+    : `${percentage}%`;
 }
 
 function formatDate(date) {
@@ -117,369 +160,530 @@ function formatDate(date) {
     return "—";
   }
 
-  return parsed.toLocaleDateString("en-IN", {
-    day: "2-digit",
+  return parsed.toLocaleString("en-IN", {
+    day: "numeric",
     month: "short",
-    year: "numeric"
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
   });
 }
 
-function getReportSimilarity(order) {
-  return (
-    order.similarity ??
-    order.plagiarism ??
-    order.plagReport?.percentage ??
-    null
-  );
-}
-
-function getReportAI(order) {
-  return (
-    order.ai ??
-    order.aiReport?.percentage ??
-    null
-  );
-}
-
-function getViewerUrl(order) {
-  return (
-    order.viewerUrl ||
-    order.viewer_url ||
-    order.providerViewerUrl ||
-    null
-  );
-}
-
-function getExpiryDate(order) {
-  return (
-    order.reportsExpiresAt ||
-    order.reports?.expires_at ||
-    order.expiresAt ||
-    order.expires_at ||
-    null
-  );
-}
-
-function isValidHttpUrl(value) {
-  if (!value) return false;
-
-  try {
-    const url = new URL(value);
-
-    return (
-      url.protocol === "https:" ||
-      url.protocol === "http:"
-    );
-  } catch {
-    return false;
-  }
-}
-
-function getReportStatus(order) {
-  return String(
-    order.providerStatus ||
-    order.status ||
-    "pending"
-  ).toLowerCase();
-}
-
-function isReportExpired(order) {
-  const expiry = getExpiryDate(order);
-
-  if (!expiry) return false;
-
-  const time = new Date(expiry).getTime();
-
-  return (
-    Number.isFinite(time) &&
-    Date.now() >= time
-  );
-}
-
-function isReportProcessing(order) {
-  const status = getReportStatus(order);
-
-  return [
-    "pending",
-    "processing",
-    "queued",
-    "submitted"
-  ].includes(status);
-}
-
 /* ======================================================
-   AUTHENTICATION
+   CREDITS
 ====================================================== */
 
-onAuthStateChanged(auth, async (user) => {
-  if (!user) {
-    window.location.href = "/login.html";
-    return;
+function updateCredits(value) {
+  const credits = Number(value);
+
+  const display = Number.isFinite(credits)
+    ? credits.toLocaleString("en-IN")
+    : "—";
+
+  if ($("credits")) {
+    $("credits").textContent = display;
   }
 
-  try {
-    firebaseToken = await user.getIdToken(true);
-
-    await checkPurchaseAndInit();
-
-    attachUploadHandler();
-    attachFileInputEvents();
-
-  } catch (error) {
-    console.error("Dashboard initialization failed:", error);
-    showToast("Dashboard initialization failed");
+  if ($("creditsMobile")) {
+    $("creditsMobile").textContent = display;
   }
-});
 
-/* ======================================================
-   AUTH HEADERS
-====================================================== */
-
-function getAuthHeaders() {
-  return {
-    Authorization: `Bearer ${firebaseToken}`
-  };
-}
-
-/* ======================================================
-   USER STATUS / CREDITS
-====================================================== */
-
-async function checkPurchaseAndInit() {
-  try {
-    const response = await fetch("/api/user/status", {
-      headers: getAuthHeaders()
-    });
-
-    if (!response.ok) {
-      throw new Error("Status request failed");
-    }
-
-    const data = await response.json();
-
-    updateCreditDisplay(data.credits ?? 0);
-
-    const expiresAt = data.expiresAt || null;
-
-    const planExpired =
-      expiresAt &&
-      new Date(expiresAt).getTime() < Date.now();
-
-    if (
-      Number(data.credits ?? 0) <= 0 ||
-      planExpired
-    ) {
-      lockUploadOnly(Boolean(planExpired));
-    } else {
-      unlockUpload();
-    }
-
-    await loadUserReports(1);
-
-    window.loadUserStatus = loadUserStatus;
-
-  } catch (error) {
-    console.error("Status check failed:", error);
+  if ($("accCredits")) {
+    $("accCredits").textContent = display;
   }
 }
 
 async function loadUserStatus() {
-  if (!firebaseToken) return;
-
   try {
-    const response = await fetch("/api/user/status", {
-      headers: getAuthHeaders()
-    });
+    const response = await authFetch("/api/user/status");
 
     if (!response.ok) {
-      throw new Error("Unable to refresh credits");
+      throw new Error(
+        `User status failed: ${response.status}`
+      );
     }
 
     const data = await response.json();
 
-    updateCreditDisplay(data.credits ?? 0);
+    console.log("User status response:", data);
 
-    showToast("Credits refreshed");
+    // Existing backend response uses data.credits.
+    updateCredits(data.credits);
+
+    if ($("accEmail") && auth.currentUser) {
+      $("accEmail").textContent =
+        auth.currentUser.email || "—";
+    }
+
+    return data;
 
   } catch (error) {
-    console.error("Credit refresh failed:", error);
-    showToast("Unable to refresh credits");
+    console.error("Credits loading error:", error);
+    updateCredits(null);
+    return null;
   }
 }
 
-function updateCreditDisplay(credits) {
-  const value = String(credits ?? 0);
+/* ======================================================
+   REPORT SCORE EXTRACTION
+   Supports both EliteWorks response fields and
+   saved Order model report fields.
+====================================================== */
 
-  const elements = [
-    "credits",
-    "creditsMobile",
-    "accCredits"
-  ];
+function getAIScore(report) {
+  return (
+    report.aiReport?.percentage ??
+    report.ai ??
+    report.parts?.ai?.score ??
+    null
+  );
+}
 
-  elements.forEach(id => {
-    const element = document.getElementById(id);
+function getSimilarityScore(report) {
+  return (
+    report.plagReport?.percentage ??
+    report.similarity ??
+    report.parts?.similarity?.score ??
+    null
+  );
+}
 
-    if (element) {
-      element.textContent = value;
+function getViewerURL(report) {
+  const url =
+    report.viewer_url ||
+    report.viewerUrl ||
+    report.providerViewerUrl ||
+    null;
+
+  if (!url) return null;
+
+  try {
+    const parsed = new URL(url);
+
+    if (!["https:", "http:"].includes(parsed.protocol)) {
+      return null;
     }
+
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
+/* ======================================================
+   REPORT STATUS
+====================================================== */
+
+function getStatus(report) {
+  const status = String(
+    report.providerStatus ||
+    report.status ||
+    "pending"
+  ).toLowerCase();
+
+  if (status === "completed") return "Completed";
+  if (status === "partial") return "Partial";
+  if (status === "failed") return "Failed";
+  if (status === "timeout") return "Timeout";
+  if (status === "expired") return "Expired";
+  if (status === "processing") return "Processing";
+
+  return "Pending";
+}
+
+/* ======================================================
+   REPORT ROW
+====================================================== */
+
+function createScoreHTML(value, type) {
+  const percentage = getPercentage(value);
+
+  if (percentage === null) {
+    return `<span class="score-empty">—</span>`;
+  }
+
+  const color = type === "ai"
+    ? "#a78bfa"
+    : "#38bdf8";
+
+  return `
+    <span class="score-value" style="color:${color}">
+      ${percentage}%
+    </span>
+  `;
+}
+
+function renderReports(reports) {
+  if (!reportTable) return;
+
+  reportTable.innerHTML = "";
+
+  if (!Array.isArray(reports) || reports.length === 0) {
+    reportTable.innerHTML = `
+      <tr>
+        <td colspan="5" class="loading-cell">
+          No reports found.
+        </td>
+      </tr>
+    `;
+
+    return;
+  }
+
+  reports.forEach(report => {
+    const row = document.createElement("tr");
+
+    row.className = "report-row";
+    row.dataset.reportId = report._id || "";
+
+    const filename = escapeHTML(
+      report.filename || "Untitled document"
+    );
+
+    const aiScore = getAIScore(report);
+    const similarityScore = getSimilarityScore(report);
+    const status = getStatus(report);
+    const viewerURL = getViewerURL(report);
+
+    const isCompleted = status === "Completed";
+
+    const viewButton = viewerURL
+      ? `
+        <button
+          type="button"
+          class="view-btn"
+          data-view-url="${escapeHTML(viewerURL)}"
+        >
+          ↗ View
+        </button>
+      `
+      : `
+        <button
+          type="button"
+          class="view-btn"
+          disabled
+          title="Viewer link is not available"
+        >
+          View
+        </button>
+      `;
+
+    row.innerHTML = `
+      <td data-label="Document">
+        <div class="report-document">
+          <span class="document-icon">▤</span>
+          <div class="document-info">
+            <strong title="${filename}">${filename}</strong>
+            <small>${formatDate(report.createdAt)}</small>
+          </div>
+        </div>
+      </td>
+
+      <td data-label="AI">
+        ${createScoreHTML(aiScore, "ai")}
+      </td>
+
+      <td data-label="Similarity">
+        ${createScoreHTML(similarityScore, "similarity")}
+      </td>
+
+      <td data-label="Status">
+        <span class="report-status ${status.toLowerCase()}">
+          ${status}
+        </span>
+      </td>
+
+      <td data-label="Actions">
+        <div class="report-actions">
+          ${viewButton}
+        </div>
+      </td>
+    `;
+
+    reportTable.appendChild(row);
   });
 }
 
 /* ======================================================
-   UPLOAD LOCK
+   VIEW REPORT
+   Prefer EliteWorks viewer_url.
 ====================================================== */
 
-function lockUploadOnly(isExpired) {
-  const section = document.getElementById("upload");
+reportTable?.addEventListener("click", event => {
+  const button = event.target.closest("[data-view-url]");
 
-  if (!section) return;
+  if (!button) return;
 
-  const existingForm = document.getElementById("uploadForm");
+  const url = button.dataset.viewUrl;
 
-  if (existingForm) {
-    existingForm.querySelectorAll("input, button").forEach(el => {
-      el.disabled = true;
-    });
+  if (!url) return;
+
+  try {
+    const parsed = new URL(url);
+
+    if (!["https:", "http:"].includes(parsed.protocol)) {
+      showToast("Invalid report URL.");
+      return;
+    }
+
+    window.open(parsed.href, "_blank", "noopener,noreferrer");
+
+  } catch {
+    showToast("Unable to open report.");
   }
-
-  let message = document.getElementById("uploadLockedMessage");
-
-  if (!message) {
-    message = document.createElement("div");
-    message.id = "uploadLockedMessage";
-    message.className = "upload-locked-message";
-
-    section.appendChild(message);
-  }
-
-  message.innerHTML = `
-    <h3>Upload Locked 🔒</h3>
-    <p>
-      ${isExpired
-        ? "Your plan has expired."
-        : "You need available credits to upload documents."}
-    </p>
-    <button type="button" class="upload-btn" id="purchasePlanButton">
-      Purchase Plan →
-    </button>
-  `;
-
-  document.getElementById("purchasePlanButton")
-    ?.addEventListener("click", redirectToPurchase);
-}
+});
 
 /* ======================================================
-   UNLOCK UPLOAD
+   PAGINATION
 ====================================================== */
 
-function unlockUpload() {
-  const lockedMessage = document.getElementById(
-    "uploadLockedMessage"
+function renderPagination() {
+  const wrapper = $("paginationWrapper");
+  const pagination = $("pagination");
+  const info = $("paginationInfo");
+
+  if (!wrapper) return;
+
+  const start = totalReportCount === 0
+    ? 0
+    : ((currentReportPage - 1) * REPORTS_PER_PAGE) + 1;
+
+  const end = Math.min(
+    currentReportPage * REPORTS_PER_PAGE,
+    totalReportCount
   );
 
-  lockedMessage?.remove();
+  if (info) {
+    info.textContent =
+      `Showing ${start}–${end} of ${totalReportCount}`;
+  }
 
-  const form = document.getElementById("uploadForm");
+  if (!pagination) return;
 
-  if (!form) return;
+  pagination.innerHTML = "";
 
-  form.querySelectorAll("input, button").forEach(el => {
-    el.disabled = false;
-  });
+  if (totalReportPages <= 1) return;
 
-  attachUploadHandler();
+  function addButton(label, page, disabled = false, active = false) {
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.textContent = label;
+    button.disabled = disabled;
+
+    button.className = active
+      ? "page-btn active"
+      : "page-btn";
+
+    button.addEventListener("click", () => {
+      loadReports(page);
+    });
+
+    pagination.appendChild(button);
+  }
+
+  addButton(
+    "←",
+    currentReportPage - 1,
+    currentReportPage === 1
+  );
+
+  for (let page = 1; page <= totalReportPages; page++) {
+    if (
+      page === 1 ||
+      page === totalReportPages ||
+      Math.abs(page - currentReportPage) <= 2
+    ) {
+      addButton(
+        String(page),
+        page,
+        false,
+        page === currentReportPage
+      );
+    } else if (
+      page === currentReportPage - 3 ||
+      page === currentReportPage + 3
+    ) {
+      const dots = document.createElement("span");
+      dots.textContent = "…";
+      pagination.appendChild(dots);
+    }
+  }
+
+  addButton(
+    "→",
+    currentReportPage + 1,
+    currentReportPage === totalReportPages
+  );
 }
 
 /* ======================================================
-   FILE INPUT / DRAG AND DROP
+   LOAD REPORTS
 ====================================================== */
 
-function attachFileInputEvents() {
-  const fileInput = document.getElementById("fileInput");
-  const dropZone = document.getElementById("dropZone");
-  const selectedName = document.getElementById("selectedFileName");
+async function loadReports(page = 1, options = {}) {
+  if (!reportTable) return;
 
-  if (!fileInput) return;
+  const safePage = Math.max(1, Number(page) || 1);
+
+  if (!options.silent) {
+    reportTable.innerHTML = `
+      <tr>
+        <td colspan="5" class="loading-cell">
+          Loading submissions...
+        </td>
+      </tr>
+    `;
+  }
+
+  try {
+    const response = await authFetch(
+      `/api/reports?page=${safePage}&limit=${REPORTS_PER_PAGE}`
+    );
+
+    if (response.status === 401) {
+      throw new Error("Authentication failed. Please sign in again.");
+    }
+
+    if (!response.ok) {
+      const message = await response.text();
+
+      throw new Error(
+        `Reports request failed (${response.status}): ${message}`
+      );
+    }
+
+    const data = await response.json();
+
+    console.log("Reports response:", data);
+
+    if (!Array.isArray(data.reports)) {
+      throw new Error("Invalid reports response: reports array missing.");
+    }
+
+    currentReports = data.reports;
+
+    totalReportCount = Number(data.total) || 0;
+
+    totalReportPages = Math.max(
+      1,
+      Number(data.totalPages) || 1
+    );
+
+    currentReportPage = Math.min(
+      safePage,
+      totalReportPages
+    );
+
+    renderReports(currentReports);
+    renderPagination();
+
+    if ($("historyCount")) {
+      $("historyCount").textContent =
+        `${totalReportCount} REPORT${totalReportCount === 1 ? "" : "S"}`;
+    }
+
+    return data;
+
+  } catch (error) {
+    console.error("Reports loading error:", error);
+
+    reportTable.innerHTML = `
+      <tr>
+        <td colspan="5" class="loading-cell">
+          Unable to load submissions.
+          <br><br>
+          <button
+            type="button"
+            class="view-btn"
+            id="retryReports"
+          >
+            Try again
+          </button>
+        </td>
+      </tr>
+    `;
+
+    $("retryReports")?.addEventListener("click", () => {
+      loadReports(currentReportPage);
+    });
+
+    return null;
+  }
+}
+
+/* ======================================================
+   UPLOAD
+====================================================== */
+
+function initializeUpload() {
+  const form = $("uploadForm");
+  const fileInput = $("fileInput");
+  const button = $("uploadButton");
+  const selectedFile = $("selectedFileName");
+  const dropZone = $("dropZone");
+
+  if (!form || !fileInput) return;
 
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
 
-    if (selectedName) {
-      selectedName.textContent = file
+    if (selectedFile) {
+      selectedFile.textContent = file
         ? file.name
         : "No file selected";
     }
+  });
 
-    if (fileInput.files.length > 1) {
-      alert("Please upload one file at a time.");
-      fileInput.value = "";
+  if (dropZone) {
+    ["dragenter", "dragover"].forEach(eventName => {
+      dropZone.addEventListener(eventName, event => {
+        event.preventDefault();
+        dropZone.classList.add("drag-active");
+      });
+    });
 
-      if (selectedName) {
-        selectedName.textContent = "No file selected";
+    ["dragleave", "drop"].forEach(eventName => {
+      dropZone.addEventListener(eventName, event => {
+        event.preventDefault();
+        dropZone.classList.remove("drag-active");
+      });
+    });
+
+    dropZone.addEventListener("drop", event => {
+      const files = event.dataTransfer?.files;
+
+      if (files?.length) {
+        fileInput.files = files;
+        fileInput.dispatchEvent(new Event("change"));
       }
-    }
-  });
-
-  if (!dropZone) return;
-
-  ["dragenter", "dragover"].forEach(eventName => {
-    dropZone.addEventListener(eventName, event => {
-      event.preventDefault();
-      dropZone.classList.add("drag-active");
     });
-  });
-
-  ["dragleave", "drop"].forEach(eventName => {
-    dropZone.addEventListener(eventName, event => {
-      event.preventDefault();
-      dropZone.classList.remove("drag-active");
-    });
-  });
-
-  dropZone.addEventListener("drop", event => {
-    const file = event.dataTransfer?.files?.[0];
-
-    if (!file) return;
-
-    const transfer = new DataTransfer();
-    transfer.items.add(file);
-
-    fileInput.files = transfer.files;
-    fileInput.dispatchEvent(new Event("change", {
-      bubbles: true
-    }));
-  });
-}
-
-/* ======================================================
-   UPLOAD HANDLER
-====================================================== */
-
-function attachUploadHandler() {
-  const form = document.getElementById("uploadForm");
-
-  if (!form || form.dataset.handlerAttached === "true") {
-    return;
   }
-
-  form.dataset.handlerAttached = "true";
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (isUploading) return;
 
-    const fileInput = document.getElementById("fileInput");
-    const file = fileInput?.files?.[0];
+    const file = fileInput.files?.[0];
 
     if (!file) {
-      showToast("Please select a document");
+      showToast("Please select a document.");
       return;
     }
 
-    isUploading = true;
+    const allowedExtensions = [".doc", ".docx", ".txt"];
 
-    const button = document.getElementById("uploadButton");
+    const extension = "." + file.name.split(".").pop().toLowerCase();
+
+    if (!allowedExtensions.includes(extension)) {
+      showToast("Please upload DOC, DOCX or TXT.");
+      return;
+    }
+
+    const formData = new FormData(form);
+
+    isUploading = true;
 
     if (button) {
       button.disabled = true;
@@ -487,48 +691,41 @@ function attachUploadHandler() {
     }
 
     try {
-      const formData = new FormData();
-
-      formData.append("file", file);
-
-      const response = await fetch("/api/upload", {
+      const response = await authFetch("/api/upload", {
         method: "POST",
-        headers: getAuthHeaders(),
         body: formData
       });
 
       const data = await response.json().catch(() => ({}));
 
+      console.log("Upload response:", data);
+
       if (!response.ok) {
         throw new Error(
           data.message ||
           data.error ||
-          "Upload failed"
+          `Upload failed (${response.status})`
         );
       }
 
-      showToast("⏳ Document uploaded. Processing started.");
+      showToast("Document submitted successfully!");
 
-      fileInput.value = "";
+      form.reset();
 
-      const selectedName = document.getElementById(
-        "selectedFileName"
-      );
-
-      if (selectedName) {
-        selectedName.textContent = "No file selected";
+      if (selectedFile) {
+        selectedFile.textContent = "No file selected";
       }
 
-      await loadUserReports(currentReportPage);
+      currentReportPage = 1;
 
-      startAutoRefresh();
-
-      loadUserStatus();
+      await Promise.all([
+        loadReports(1),
+        loadUserStatus()
+      ]);
 
     } catch (error) {
-      console.error("Upload failed:", error);
-      showToast(error.message || "Upload failed");
-
+      console.error("Upload error:", error);
+      showToast(error.message || "Upload failed.");
     } finally {
       isUploading = false;
 
@@ -550,652 +747,116 @@ function startAutoRefresh() {
   }
 
   autoRefreshInterval = setInterval(async () => {
-    try {
-      const response = await fetch(
-        `/api/reports?page=${currentReportPage}&limit=${REPORTS_PER_PAGE}`,
-        {
-          headers: getAuthHeaders()
-        }
-      );
-
-      if (!response.ok) return;
-
-      const data = await response.json();
-
-      const reports = Array.isArray(data)
-        ? data
-        : data.reports || [];
-
-      const hasProcessing = reports.some(isReportProcessing);
-
-      if (!hasProcessing) {
-        clearInterval(autoRefreshInterval);
-        autoRefreshInterval = null;
-
-        await loadUserReports(currentReportPage);
-
-        showToast("✅ Report processing updated");
-      }
-
-    } catch (error) {
-      console.error("Auto refresh failed:", error);
-    }
-  }, 10000);
-}
-
-/* ======================================================
-   LOAD USER REPORTS
-====================================================== */
-
-async function loadUserReports(page = currentReportPage) {
-  if (!firebaseToken) return;
-
-  try {
-    const requestedPage = Math.max(
-      1,
-      Number(page) || 1
-    );
-
-    const response = await fetch(
-      `/api/reports?page=${requestedPage}&limit=${REPORTS_PER_PAGE}`,
-      {
-        headers: getAuthHeaders()
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to load reports");
-    }
-
-    const data = await response.json();
-
-    const reports = Array.isArray(data)
-      ? data
-      : data.reports || [];
-
-    currentReportPage = Number(data.page) || requestedPage;
-
-    totalReportCount = Number(data.total) || reports.length;
-
-    totalReportPages = Math.max(
-      1,
-      Number(data.totalPages) ||
-      Math.ceil(totalReportCount / REPORTS_PER_PAGE)
-    );
-
-    const table = document.getElementById("reportTable");
-
-    if (!table) return;
-
-    table.innerHTML = "";
-
-    const countElement = document.getElementById("historyCount");
-
-    if (countElement) {
-      countElement.textContent = `${totalReportCount} REPORTS`;
-    }
-
-    if (!reports.length) {
-      table.innerHTML = `
-        <tr>
-          <td colspan="5" class="loading-cell">
-            No reports available yet.
-          </td>
-        </tr>
-      `;
-
-      renderPagination();
-
-      if (reportExpiryInterval) {
-        clearInterval(reportExpiryInterval);
-        reportExpiryInterval = null;
-      }
-
-      return;
-    }
-
-    reports.forEach(addReportRow);
-
-    renderPagination();
-
-    startReportExpiryCountdown();
-
-  } catch (error) {
-    console.error("Load reports failed:", error);
-
-    const table = document.getElementById("reportTable");
-
-    if (table) {
-      table.innerHTML = `
-        <tr>
-          <td colspan="5" class="loading-cell">
-            Unable to load reports. Please refresh.
-          </td>
-        </tr>
-      `;
-    }
-  }
-}
-
-/* ======================================================
-   PAGINATION
-====================================================== */
-
-function renderPagination() {
-  const pagination = document.getElementById("pagination");
-  const info = document.getElementById("paginationInfo");
-
-  if (!pagination) return;
-
-  pagination.innerHTML = "";
-
-  const total = Math.max(0, totalReportCount);
-  const totalPages = Math.max(1, totalReportPages);
-
-  const current = Math.min(
-    Math.max(1, currentReportPage),
-    totalPages
-  );
-
-  if (info) {
-    const start = total
-      ? ((current - 1) * REPORTS_PER_PAGE) + 1
-      : 0;
-
-    const end = Math.min(
-      current * REPORTS_PER_PAGE,
-      total
-    );
-
-    info.textContent = `Showing ${start}–${end} of ${total}`;
-  }
-
-  if (total <= REPORTS_PER_PAGE) return;
-
-  function addButton(label, page, options = {}) {
-    const button = document.createElement("button");
-
-    button.type = "button";
-    button.textContent = label;
-
-    button.className =
-      `pagination-btn${options.active ? " active" : ""}`;
-
-    button.disabled = Boolean(options.disabled);
-
-    button.addEventListener("click", () => {
-      if (button.disabled || page === currentReportPage) return;
-
-      currentReportPage = page;
-
-      loadUserReports(page);
-
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-      });
+    await loadReports(currentReportPage, {
+      silent: true
     });
 
-    pagination.appendChild(button);
-  }
-
-  addButton("‹", current - 1, {
-    disabled: current <= 1
-  });
-
-  const pages = [];
-
-  if (totalPages <= 7) {
-    for (let i = 1; i <= totalPages; i++) {
-      pages.push(i);
-    }
-  } else {
-    pages.push(1);
-
-    if (current > 4) pages.push("...");
-
-    for (
-      let i = Math.max(2, current - 1);
-      i <= Math.min(totalPages - 1, current + 1);
-      i++
-    ) {
-      pages.push(i);
-    }
-
-    if (current < totalPages - 3) pages.push("...");
-
-    pages.push(totalPages);
-  }
-
-  pages.forEach(page => {
-    if (page === "...") {
-      const dots = document.createElement("span");
-      dots.className = "pagination-dots";
-      dots.textContent = "…";
-      pagination.appendChild(dots);
-      return;
-    }
-
-    addButton(String(page), page, {
-      active: page === current
-    });
-  });
-
-  addButton("›", current + 1, {
-    disabled: current >= totalPages
-  });
+    await loadUserStatus();
+  }, 15000);
 }
-
-/* ======================================================
-   SCORE CIRCLE
-====================================================== */
-
-function createScoreHTML(label, value, type) {
-  const percentage = getPercentage(value);
-
-  const display = percentage === null
-    ? "—"
-    : `${percentage}%`;
-
-  const progress = percentage === null
-    ? 0
-    : percentage;
-
-  return `
-    <div class="px-score ${type}">
-      <span class="px-score-label">${label}</span>
-
-      <span
-        class="px-score-ring"
-        style="--pct:${progress}"
-        title="${label}: ${display}"
-      >
-        <b>${display}</b>
-      </span>
-    </div>
-  `;
-}
-
-/* ======================================================
-   REPORT ROW
-====================================================== */
-
-function addReportRow(order) {
-  const row = document.createElement("tr");
-
-  row.className = "px-report-row";
-  row.dataset.orderId = order._id || "";
-
-  const filename = escapeHtml(
-    order.filename || "Untitled document"
-  );
-
-  const aiScore = getReportAI(order);
-  const similarityScore = getReportSimilarity(order);
-
-  const viewerUrl = getViewerUrl(order);
-
-  const expiryDate = getExpiryDate(order);
-  const expired = isReportExpired(order);
-
-  const status = getReportStatus(order);
-
-  const processing = isReportProcessing(order);
-
-  let statusHTML = "";
-
-  if (expired) {
-    statusHTML = `
-      <span class="px-status expired">
-        <i></i>
-        Expired
-      </span>
-    `;
-  } else if (processing) {
-    statusHTML = `
-      <span class="px-status processing">
-        <i></i>
-        Processing
-      </span>
-    `;
-  } else if (
-    status === "failed" ||
-    status === "timeout"
-  ) {
-    statusHTML = `
-      <span class="px-status failed">
-        <i></i>
-        Failed
-      </span>
-    `;
-  } else {
-    statusHTML = `
-      <span class="px-status">
-        <i></i>
-        Completed
-      </span>
-    `;
-  }
-
-  const canView =
-    !expired &&
-    isValidHttpUrl(viewerUrl);
-
-  const viewHTML = canView
-    ? `
-      <button
-        type="button"
-        class="px-view-btn"
-        data-view-url="${escapeHtml(viewerUrl)}"
-        title="Open Turnitin report">
-        ↗ View
-      </button>
-    `
-    : `
-      <button
-        type="button"
-        class="px-view-btn"
-        disabled
-        title="${expired ? "Report expired" : "Viewer link unavailable"}">
-        ↗ View
-      </button>
-    `;
-
-  const dateText = formatDate(order.createdAt);
-
-  row.innerHTML = `
-    <td colspan="5">
-      <div class="px-report-card">
-
-        <div class="px-document">
-          <span class="px-file-icon">▤</span>
-
-          <div class="px-doc-copy">
-            <strong title="${filename}">
-              ${filename}
-            </strong>
-
-            <small>${escapeHtml(dateText)}</small>
-          </div>
-        </div>
-
-        ${createScoreHTML("Similarity", similarityScore, "similarity")}
-
-        ${createScoreHTML("AI", aiScore, "ai")}
-
-        ${statusHTML}
-
-        ${viewHTML}
-
-        <button
-          type="button"
-          class="px-delete-btn"
-          data-delete-id="${escapeHtml(order._id || "")}"
-          title="Delete report">
-          🗑
-        </button>
-
-      </div>
-    </td>
-  `;
-
-  /* VIEW BUTTON */
-
-  const viewButton = row.querySelector("[data-view-url]");
-
-  if (viewButton) {
-    viewButton.addEventListener("click", () => {
-      const url = viewButton.dataset.viewUrl;
-
-      if (isValidHttpUrl(url)) {
-        window.open(
-          url,
-          "_blank",
-          "noopener,noreferrer"
-        );
-      }
-    });
-  }
-
-  /* DELETE BUTTON */
-
-  const deleteButton = row.querySelector("[data-delete-id]");
-
-  if (deleteButton) {
-    deleteButton.addEventListener("click", () => {
-      deleteReport(deleteButton.dataset.deleteId);
-    });
-  }
-
-  const table = document.getElementById("reportTable");
-
-  if (table) {
-    table.appendChild(row);
-  }
-}
-
-/* ======================================================
-   REPORT EXPIRY REFRESH
-====================================================== */
-
-function startReportExpiryCountdown() {
-  if (reportExpiryInterval) {
-    clearInterval(reportExpiryInterval);
-  }
-
-  reportExpiryInterval = setInterval(() => {
-    const rows = document.querySelectorAll(
-      ".px-report-row"
-    );
-
-    let needsReload = false;
-
-    rows.forEach(row => {
-      // Expiry is evaluated using the date returned by the API.
-      // Reload when it passes so the Expired badge is updated.
-      const orderId = row.dataset.orderId;
-
-      if (!orderId) return;
-
-      const expiryElement = row.querySelector(
-        "[data-report-expires]"
-      );
-
-      if (!expiryElement) return;
-
-      const expiry = new Date(
-        expiryElement.dataset.reportExpires
-      ).getTime();
-
-      if (Number.isFinite(expiry) && Date.now() >= expiry) {
-        needsReload = true;
-      }
-    });
-
-    if (needsReload) {
-      loadUserReports(currentReportPage);
-    }
-  }, 60000);
-}
-
-/* ======================================================
-   PURCHASE HISTORY
-====================================================== */
-
-window.openPurchaseHistory = () => {
-  window.open(
-    "/purchase-history.html",
-    "_blank",
-    "noopener,noreferrer"
-  );
-};
-
-/* ======================================================
-   VIEW FILE - LEGACY SUPPORT
-====================================================== */
-
-window.viewFile = url => {
-  if (!isValidHttpUrl(url)) {
-    showToast("Invalid report URL");
-    return;
-  }
-
-  window.open(
-    url,
-    "_blank",
-    "noopener,noreferrer"
-  );
-};
-
-/* ======================================================
-   DELETE REPORT
-   Existing API endpoint retained.
-====================================================== */
-
-window.deleteReport = async id => {
-  if (!id) return;
-
-  if (!confirm("Delete this report?")) {
-    return;
-  }
-
-  try {
-    const response = await fetch(
-      `/api/delete/${encodeURIComponent(id)}`,
-      {
-        method: "DELETE",
-        headers: getAuthHeaders()
-      }
-    );
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-
-      throw new Error(
-        data.message ||
-        data.error ||
-        "Delete failed"
-      );
-    }
-
-    if (
-      currentReportPage > 1 &&
-      totalReportCount > 0 &&
-      (totalReportCount - 1) <=
-        ((currentReportPage - 1) * REPORTS_PER_PAGE)
-    ) {
-      currentReportPage--;
-    }
-
-    await loadUserReports(currentReportPage);
-
-    showToast("Report deleted");
-
-  } catch (error) {
-    console.error("Delete report failed:", error);
-    showToast(error.message || "Failed to delete report");
-  }
-};
 
 /* ======================================================
    ACCOUNT PANEL
 ====================================================== */
 
-window.openAccount = async () => {
-  const panel = document.getElementById("accountPanel");
+window.openAccount = function () {
+  $("accountPanel")?.classList.add("open");
 
-  if (!panel) return;
-
-  panel.classList.add("open");
-
-  try {
-    const response = await fetch("/api/account", {
-      headers: getAuthHeaders()
-    });
-
-    if (!response.ok) {
-      throw new Error("Account request failed");
-    }
-
-    const data = await response.json();
-
-    const emailElement = document.getElementById("accEmail");
-
-    if (emailElement) {
-      emailElement.textContent =
-        data.email ||
-        auth.currentUser?.email ||
-        "—";
-    }
-
-    updateCreditDisplay(data.credits ?? 0);
-
-  } catch (error) {
-    console.error("Account loading failed:", error);
+  if ($("accEmail") && auth.currentUser) {
+    $("accEmail").textContent =
+      auth.currentUser.email || "—";
   }
 };
 
-window.closeAccount = () => {
-  document.getElementById("accountPanel")
-    ?.classList.remove("open");
+window.closeAccount = function () {
+  $("accountPanel")?.classList.remove("open");
 };
 
 /* ======================================================
    MOBILE DRAWER
 ====================================================== */
 
-window.openDrawer = () => {
-  document.getElementById("mobileDrawer")
-    ?.classList.add("open");
-
-  document.getElementById("overlay")
-    ?.classList.add("show");
+window.openDrawer = function () {
+  $("mobileDrawer")?.classList.add("open");
+  $("overlay")?.classList.add("show");
 };
 
-window.closeDrawer = () => {
-  document.getElementById("mobileDrawer")
-    ?.classList.remove("open");
-
-  document.getElementById("overlay")
-    ?.classList.remove("show");
+window.closeDrawer = function () {
+  $("mobileDrawer")?.classList.remove("open");
+  $("overlay")?.classList.remove("show");
 };
 
 /* ======================================================
-   PURCHASE REDIRECT
+   PURCHASE
 ====================================================== */
 
-window.redirectToPurchase = () => {
-  window.location.href = "https://scanai.sell.app/";
-};
-
-/* ======================================================
-   HUMANIZER
-====================================================== */
-
-window.openHumanizer = () => {
-  window.location.href = "/humanize";
+window.redirectToPurchase = function () {
+  window.location.href = "https://unlocks.sell.app/";
 };
 
 /* ======================================================
    LOGOUT
 ====================================================== */
 
-window.logout = async () => {
+window.logout = async function () {
   try {
+    if (autoRefreshInterval) {
+      clearInterval(autoRefreshInterval);
+    }
+
     await signOut(auth);
 
     window.location.href = "/login.html";
 
   } catch (error) {
-    console.error("Logout failed:", error);
-    showToast("Logout failed");
+    console.error("Logout error:", error);
+    showToast("Unable to sign out.");
   }
 };
 
 /* ======================================================
-   INITIALIZE GLOBAL HELPERS
+   GLOBAL REFRESH
 ====================================================== */
 
-window.loadUserReports = loadUserReports;
 window.loadUserStatus = loadUserStatus;
+window.loadReports = loadReports;
 
+/* ======================================================
+   AUTH STATE
+====================================================== */
+
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    window.location.href = "/login.html";
+    return;
+  }
+
+  console.log("Firebase authenticated:", user.email);
+
+  try {
+    await getFirebaseToken(true);
+
+    await loadUserStatus();
+
+    await loadReports(1);
+
+    initializeUpload();
+
+    startAutoRefresh();
+
+  } catch (error) {
+    console.error("Dashboard initialization error:", error);
+
+    showToast("Dashboard could not be initialized.");
+  }
+});
+
+/* ======================================================
+   CLEANUP
+====================================================== */
+
+window.addEventListener("beforeunload", () => {
+  if (autoRefreshInterval) {
+    clearInterval(autoRefreshInterval);
+  }
+});
