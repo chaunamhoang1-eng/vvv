@@ -19,6 +19,7 @@ function authHeaders() {
   if (!process.env.ELITEWORKS_API_KEY) {
     throw new Error("ELITEWORKS_API_KEY is not configured");
   }
+
   return {
     Authorization: `Bearer ${process.env.ELITEWORKS_API_KEY}`
   };
@@ -411,6 +412,23 @@ export async function processWebsiteEliteWorks(orderId) {
           completedBy: "system",
           aiReport: aiReport || {},
           plagReport: plagReport || {},
+
+          // Values returned by EliteWorks.
+          ai: check.ai ?? null,
+          similarity: check.similarity ?? null,
+          viewerUrl: check.viewer_url ?? null,
+          reportsExpiresAt: check.reports?.expires_at
+            ? new Date(check.reports.expires_at)
+            : null,
+
+          aiReportAvailable: Boolean(
+            check.reports?.ai || check.results?.ai
+          ),
+
+          similarityReportAvailable: Boolean(
+            check.reports?.similarity || check.results?.similarity
+          ),
+
           errorMessage: null
         }
       },
@@ -420,6 +438,7 @@ export async function processWebsiteEliteWorks(orderId) {
     if (completed) {
       await updateDiscord(completed._id);
     }
+
   } catch (error) {
     console.error(
       "EliteWorks website processing error:",
