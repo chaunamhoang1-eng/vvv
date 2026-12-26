@@ -1,13 +1,17 @@
-import express from "express";
-import axios from "axios";
-import FormData from "form-data";
-import multer from "multer";
-import { sendOrderToDiscord } from "../utils/discordWebhook.js";
 
+import express from "express";
+import multer from "multer";
+import { UTApi, UTFile } from "uploadthing/server";
+
+import { sendOrderToDiscord } from "../utils/discordWebhook.js";
 import Order from "../models/Order.js";
 import User from "../models/user.js";
 
 console.log("✅ upload.js loaded");
+
+/* ================= UPLOADTHING ================= */
+
+const utapi = new UTApi();
 
 const router = express.Router();
 
@@ -20,28 +24,19 @@ const upload = multer({
   }
 });
 
-
 /* ================= TEST ROUTE ================= */
 
-router.get(
-  "/upload-test",
-  (_, res) => {
-    res.json({
-      ok: true
-    });
-  }
-);
-
+router.get("/upload-test", (_, res) => {
+  res.json({
+    ok: true
+  });
+});
 
 /* ======================================================
    POST /api/upload — USER UPLOAD
 
-   IMPORTANT:
    1 successful upload = 1 credit immediately
-
-   Atomic credit deduction prevents:
-   3 credits + 5 simultaneous uploads
-   from accepting all 5.
+   Storage: UploadThing
 ====================================================== */
 
 router.post(
@@ -55,311 +50,231 @@ router.post(
 
     try {
 
-      /* ==================================================
-         FIREBASE AUTH
-      ================================================== */
+      /* ================= FIREBASE AUTH ================= */
 
       if (!req.firebaseUser) {
-
         return res.status(401).json({
           message: "Unauthorized"
         });
-
       }
 
-
-      const file =
-        req.file;
+      const file = req.file;
 
       const {
         uid,
         email
       } = req.firebaseUser;
 
-
-      /* ==================================================
-         FILE CHECK
-      ================================================== */
+      /* ================= FILE CHECK ================= */
 
       if (!file) {
-
         return res.status(400).json({
           error: "File missing",
           hint: "Check input name='file'"
         });
-
       }
 
+      // Accept PDF and DOCX only.
+      const allowedMimeTypes = [
+        "application/pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      ];
 
-      /* ==================================================
-         FIND + ATOMICALLY RESERVE 1 CREDIT
-         
-         IMPORTANT:
-         credits must be > 0.
+      if (!allowedMimeTypes.includes(file.mimetype)) {
+        return res.status(400).json({
+          error: "Unsupported file type",
+          message: "Only PDF and DOCX files are allowed."
+        });
+      }
 
-         MongoDB performs this atomically.
-      ================================================== */
+      /* ================= RESERVE 1 CREDIT ================= */
 
-      reservedUser =
-        await User.findOneAndUpdate(
+      reservedUser = await User.findOneAndUpdate(
 
-          {
-            $or: [
-              {
-                firebaseUid: uid
-              },
-              {
-                email: email
-              }
-            ],
+        {
+          $or: [
+            { firebaseUid: uid },
+            { email: email }
+          ],
 
-            hasPurchased: true,
+          hasPurchased: true,
 
-            credits: {
-              $gt: 0
-            }
-          },
-
-          {
-            $inc: {
-              credits: -1,
-              totalUsed: 1
-            },
-
-            $set: {
-              firebaseUid: uid,
-              lastUsedAt: new Date()
-            }
-          },
-
-          {
-            new: true
+          credits: {
+            $gt: 0
           }
+        },
 
-        );
+        {
+          $inc: {
+            credits: -1,
+            totalUsed: 1
+          },
 
+          $set: {
+            firebaseUid: uid,
+            lastUsedAt: new Date()
+          }
+        },
 
-      /* ==================================================
-         NO CREDIT
-      ================================================== */
+        {
+          new: true
+        }
+
+      );
 
       if (!reservedUser) {
-
         return res.status(403).json({
           error: "No credits available"
         });
-
       }
-
-
-      /* ==================================================
-         CREDIT SUCCESSFULLY RESERVED
-      ================================================== */
 
       creditReserved = true;
 
-      console.log(
-        "💳 CREDIT DEDUCTED:",
-        {
-          email,
-          remainingCredits:
-            reservedUser.credits,
-          file:
-            file.originalname
-        }
-      );
-
+      console.log("💳 CREDIT DEDUCTED:", {
+        email,
+        remainingCredits: reservedUser.credits,
+        file: file.originalname
+      });
 
       /* ==================================================
-         UPLOAD TO PINATA
+         UPLOAD TO UPLOADTHING
       ================================================== */
 
-      const form =
-        new FormData();
+      console.log("📤 Uploading to UploadThing:", {
+        filename: file.originalname,
+        mimeType: file.mimetype,
+        size: file.size
+      });
 
-
-      form.append(
-        "file",
-        file.buffer,
+      const utFile = new UTFile(
+        [file.buffer],
+        file.originalname,
         {
-          filename:
-            file.originalname,
-
-          contentType:
-            file.mimetype
+          type: file.mimetype
         }
       );
 
-
-      form.append(
-        "pinataMetadata",
-        JSON.stringify({
-          name:
-            file.originalname
-        })
+      const uploadResult = await utapi.uploadFiles(
+        utFile,
+        {
+          contentDisposition: "attachment"
+        }
       );
 
-
-      const pinataRes =
-        await axios.post(
-
-          "https://api.pinata.cloud/pinning/pinFileToIPFS",
-
-          form,
-
-          {
-            maxBodyLength:
-              Infinity,
-
-            headers: {
-              ...form.getHeaders(),
-
-              Authorization:
-                `Bearer ${process.env.PINATA_JWT}`
-            }
-          }
-
+      if (uploadResult.error || !uploadResult.data) {
+        throw new Error(
+          uploadResult.error?.message ||
+          "UploadThing upload failed"
         );
+      }
 
+      const uploadKey = uploadResult.data.key;
+      const fileURL = uploadResult.data.url;
 
-      const ipfs =
-        pinataRes.data.IpfsHash;
+      if (!fileURL || !uploadKey) {
+        throw new Error(
+          "UploadThing did not return a valid file URL or key."
+        );
+      }
 
-
-      const fileURL =
-        `https://gateway.pinata.cloud/ipfs/${ipfs}`;
-
+      console.log("✅ UPLOADTHING SUCCESS:", {
+        filename: uploadResult.data.name,
+        url: fileURL,
+        key: uploadKey,
+        size: uploadResult.data.size
+      });
 
       /* ==================================================
-         SAVE ORDER
-         
-         creditDeducted = true
-         because credit was already deducted above.
+         SAVE ORDER IN MONGODB
       ================================================== */
 
-      const order =
-        await Order.create({
+      const order = await Order.create({
 
-          firebaseUid:
-            uid,
+        firebaseUid: uid,
 
-          email,
+        email,
 
-          filename:
-            file.originalname,
+        filename: file.originalname,
 
-          storedName:
-            ipfs,
+        storedName: uploadKey,
 
-          fileURL,
+        fileURL,
 
-          status:
-            "pending",
+        status: "pending",
 
-          processing:
-            false,
+        processing: false,
 
-          creditDeducted:
-            true
+        creditDeducted: true
 
-        });
+      });
 
+      console.log("✅ ORDER CREATED:", order._id);
 
       /* ==================================================
-         DISCORD EMBED
+         DISCORD NOTIFICATION
       ================================================== */
 
       try {
 
-        const discordMsg =
-          await sendOrderToDiscord(
-            order
-          );
-
+        const discordMsg = await sendOrderToDiscord(order);
 
         if (discordMsg) {
-
-          order.discord_messages =
-            discordMsg;
-
+          order.discord_messages = discordMsg;
           await order.save();
-
         }
 
-
-        console.log(
-          "📨 Webhook sent & stored."
-        );
+        console.log("📨 Discord notification sent.");
 
       } catch (err) {
 
         console.error(
           "❌ Discord send failed:",
-          err
+          err.message
         );
 
-        /*
-          Discord failure does NOT
-          cancel the upload.
-
-          The order is already valid.
-        */
+        // Discord failure does not cancel the upload.
 
       }
 
-
       /* ==================================================
-         SUCCESS
+         SUCCESS RESPONSE
       ================================================== */
 
       return res.json({
 
-        success:
-          true,
+        success: true,
 
-        orderId:
-          order._id,
+        orderId: order._id,
 
         fileURL,
 
-        creditsRemaining:
-          reservedUser.credits,
+        filename: file.originalname,
 
-        message:
-          "File uploaded successfully."
+        creditsRemaining: reservedUser.credits,
+
+        message: "File uploaded successfully."
 
       });
-
 
     } catch (err) {
 
       console.error(
-        "UPLOAD ERROR:",
+        "❌ UPLOAD ERROR:",
         err
       );
 
-
       /* ==================================================
-         REFUND CREDIT IF IT WAS DEDUCTED BUT UPLOAD FAILED
-         
-         Example:
-         Credit deducted → Pinata failed
-
-         We return the credit.
+         REFUND CREDIT IF UPLOAD FAILED
       ================================================== */
 
-      if (
-        creditReserved &&
-        reservedUser
-      ) {
+      if (creditReserved && reservedUser) {
 
         try {
 
           await User.updateOne(
 
             {
-              _id:
-                reservedUser._id
+              _id: reservedUser._id
             },
 
             {
@@ -371,10 +286,9 @@ router.post(
 
           );
 
-
           console.log(
             "↩️ CREDIT REFUNDED AFTER UPLOAD FAILURE:",
-            email
+            reservedUser.email
           );
 
         } catch (refundError) {
@@ -388,14 +302,11 @@ router.post(
 
       }
 
-
       return res.status(500).json({
 
-        error:
-          "Server error",
+        error: "Server error",
 
-        details:
-          err.message
+        details: err.message
 
       });
 
@@ -404,7 +315,6 @@ router.post(
   }
 
 );
-
 
 /* ======================================================
    DELETE /api/delete/:id — USER DELETE ORDER
@@ -418,96 +328,60 @@ router.delete(
     try {
 
       if (!req.firebaseUser) {
-
         return res.status(401).json({
-          message:
-            "Unauthorized"
+          message: "Unauthorized"
         });
-
       }
-
 
       const {
         uid,
         email
-      } =
-        req.firebaseUser;
+      } = req.firebaseUser;
 
+      console.log("🔥 DELETE DEBUG:");
 
-      console.log(
-        "🔥 DELETE DEBUG:"
+      console.log("User UID:", uid);
+      console.log("User EMAIL:", email);
+
+      const test = await Order.findById(
+        req.params.id
       );
 
-      console.log(
-        "User UID:",
-        uid
-      );
+      console.log("Order found in DB:", test);
 
-      console.log(
-        "User EMAIL:",
-        email
-      );
+      /* ================= FIND USER ORDER ================= */
 
+      const order = await Order.findOne({
 
-      const test =
-        await Order.findById(
-          req.params.id
-        );
+        _id: req.params.id,
 
+        $or: [
+          {
+            firebaseUid: uid
+          },
+          {
+            email
+          }
+        ]
 
-      console.log(
-        "Order found in DB:",
-        test
-      );
-
-
-      /* ==================================================
-         FIND USER'S ORDER
-      ================================================== */
-
-      const order =
-        await Order.findOne({
-
-          _id:
-            req.params.id,
-
-          $or: [
-            {
-              firebaseUid:
-                uid
-            },
-            {
-              email
-            }
-          ]
-
-        });
-
+      });
 
       console.log(
         "Matched Order for deletion:",
         order
       );
 
-
       if (!order) {
-
         return res.status(404).json({
-          error:
-            "Order not found"
+          error: "Order not found"
         });
-
       }
 
-
-      /* ==================================================
-         MIGRATE OLD ORDER
-      ================================================== */
+      /* ================= MIGRATE OLD ORDER ================= */
 
       if (!order.firebaseUid) {
 
-        order.firebaseUid =
-          uid;
+        order.firebaseUid = uid;
 
         await order.save();
 
@@ -518,30 +392,22 @@ router.delete(
 
       }
 
-
-      /* ==================================================
-         DELETE ORDER
-      ================================================== */
+      /* ================= DELETE ORDER ================= */
 
       await order.deleteOne();
-
 
       console.log(
         "🗑 Order deleted:",
         req.params.id
       );
 
-
       return res.json({
 
-        success:
-          true,
+        success: true,
 
-        message:
-          "Order deleted successfully"
+        message: "Order deleted successfully"
 
       });
-
 
     } catch (err) {
 
@@ -550,11 +416,9 @@ router.delete(
         err
       );
 
-
       return res.status(500).json({
 
-        error:
-          "Failed to delete order"
+        error: "Failed to delete order"
 
       });
 
@@ -563,6 +427,5 @@ router.delete(
   }
 
 );
-
 
 export default router;
