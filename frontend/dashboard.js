@@ -259,51 +259,83 @@ function getReportId(report) {
   return report._id || report.id || "";
 }
 
+
+function parsePercentage(value) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  if (typeof value === "object") {
+    value =
+      value.percentage ??
+      value.score ??
+      value.value ??
+      value.result;
+  }
+
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const match = String(value).trim().match(/-?\d+(?:\.\d+)?/);
+
+  if (!match) return null;
+
+  const number = Number(match[0]);
+
+  return Number.isFinite(number) && number >= 0 && number <= 100
+    ? Math.round(number)
+    : null;
+}
+
 function getScore(report, type) {
   const candidates = type === "ai"
     ? [
+        report.ai,
         report.aiScore,
         report.aiPercentage,
-        report.ai?.percentage,
-        report.ai?.score,
+        report.aiDetection,
         report.aiReport?.percentage,
         report.aiReport?.score,
-        report.aiReport?.aiPercentage
+        report.aiReport?.aiPercentage,
+        report.parts?.ai?.score,
+        report.parts?.ai?.percentage,
+        report.results?.ai?.score,
+        report.results?.ai?.percentage,
+        report.providerResponse?.ai,
+        report.providerResponse?.parts?.ai?.score,
+        report.result?.ai,
+        report.response?.ai
       ]
     : [
+        report.similarity,
         report.similarityScore,
-        report.plagiarismScore,
         report.similarityPercentage,
-        report.similarity?.percentage,
-        report.similarity?.score,
+        report.plagiarismScore,
+        report.plagiarismPercentage,
         report.plagScore,
         report.plagReport?.percentage,
         report.plagReport?.score,
-        report.plagReport?.similarity
+        report.plagReport?.similarity,
+        report.parts?.similarity?.score,
+        report.parts?.similarity?.percentage,
+        report.results?.similarity?.score,
+        report.results?.similarity?.percentage,
+        report.providerResponse?.similarity,
+        report.providerResponse?.parts?.similarity?.score,
+        report.result?.similarity,
+        report.response?.similarity
       ];
 
-  for (const value of candidates) {
-    if (value === null || value === undefined || value === "") {
-      continue;
-    }
+  for (const candidate of candidates) {
+    const score = parsePercentage(candidate);
 
-    const number = Number(
-      typeof value === "object"
-        ? value.percentage ?? value.score
-        : value
-    );
-
-    if (
-      Number.isFinite(number) &&
-      number >= 0 &&
-      number <= 100
-    ) {
-      return Math.round(number);
-    }
+    if (score !== null) return score;
   }
 
   return null;
 }
+
 
 function getReportStatus(report) {
   const status = String(
@@ -420,6 +452,7 @@ function viewReport(id) {
    CIRCULAR SCORE INDICATORS
 ========================================================= */
 
+
 function scoreCircle(score, label) {
   const available =
     score !== null &&
@@ -432,22 +465,19 @@ function scoreCircle(score, label) {
 
   return `
     <div class="plagx-score-group">
-
-      <span class="plagx-score-label">
-        ${label}
-      </span>
+      <span class="plagx-score-label">${label}</span>
 
       <div
         class="plagx-score-circle ${available ? "has-score" : "empty"}"
         style="--score:${value}"
-        title="${available ? `${value}%` : "Score not available yet"}"
+        title="${available ? `${value}%` : "Score unavailable"}"
       >
-        <span>${available ? `${value}%` : "*%"}</span>
+        <span>${available ? `${value}%` : "—"}</span>
       </div>
-
     </div>
   `;
 }
+
 
 /* =========================================================
    DOCUMENT ICON
