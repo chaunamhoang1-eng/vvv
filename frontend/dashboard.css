@@ -841,3 +841,69 @@ body.light .nav-icon.active {
   }
 
 }
+
+/* =========================================================
+   PLAGX REPORT CARDS - ELITEWORKS VIEWER
+   Overrides only the history table; other dashboard styles remain.
+========================================================= */
+.history-table { min-width: 0; border-collapse: separate; border-spacing: 0 11px; }
+.history-table thead { display: none; }
+.history-table tbody tr.px-report-row { background: transparent; }
+.history-table tbody tr.px-report-row:hover { background: transparent; }
+.history-table tbody tr.px-report-row > td { padding: 0; border: 0; }
+.history-table tbody tr.px-empty-row > td { padding: 35px 15px; text-align: center; color: var(--muted); border: 1px solid var(--border); border-radius: 14px; }
+.px-report-card {
+  width: 100%; min-height: 82px; padding: 12px 17px; display: grid;
+  grid-template-columns: minmax(180px,1fr) auto auto auto auto auto;
+  align-items: center; gap: 20px; box-sizing: border-box;
+  background: #17171c; border: 1px solid #303039; border-radius: 16px;
+  transition: border-color .2s, background .2s;
+}
+.px-report-card:hover { background: #1b1b22; border-color: #454653; }
+.px-document { display:flex; align-items:center; gap:13px; min-width:0; }
+.px-file-icon { width:43px; height:43px; flex:0 0 43px; display:grid; place-items:center; border:1px solid #343c48; background:#20232b; border-radius:12px; color:#44bdf1; }
+.px-file-icon svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.px-doc-copy { min-width:0; }
+.px-doc-copy strong { display:block; color:#f1f2f5; font-size:14px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.px-doc-copy small { display:block; margin-top:5px; color:#818795; font-size:12px; }
+.px-score { display:flex; align-items:center; justify-content:center; gap:10px; white-space:nowrap; }
+.px-score-label { color:#43baf2; font-size:14px; font-weight:700; }
+.px-score.ai .px-score-label { color:#38c6d5; }
+.px-score-ring { --pct:0; width:53px; height:53px; flex:0 0 53px; display:grid; place-items:center; border-radius:50%; background:radial-gradient(circle,#171a20 63%,transparent 65%),conic-gradient(#36b9ef calc(var(--pct)*1%),#29323c 0); border:1px solid #344653; box-shadow:0 0 0 3px rgba(48,173,226,.06); }
+.px-score-ring b { color:#e5edf5; font-size:12px; font-weight:750; }
+.px-score.ai .px-score-ring { background:radial-gradient(circle,#171a20 63%,transparent 65%),conic-gradient(#31c3d2 calc(var(--pct)*1%),#29323c 0); border-color:#31505a; }
+.px-score-ring.unknown { background:radial-gradient(circle,#171a20 63%,transparent 65%),conic-gradient(#39404b 0 100%); }
+.px-status { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 17px; border-radius:30px; font-size:12px; font-weight:650; white-space:nowrap; color:#4ade80; background:rgba(34,197,94,.09); border:1px solid rgba(34,197,94,.17); }
+.px-status i { width:8px; height:8px; border-radius:50%; background:currentColor; }
+.px-status.expired { color:#fb923c; background:rgba(249,115,22,.09); border-color:rgba(249,115,22,.2); }
+.px-status.processing { color:#60a5fa; background:rgba(59,130,246,.09); border-color:rgba(59,130,246,.2); }
+.px-status.failed { color:#f87171; background:rgba(239,68,68,.09); border-color:rgba(239,68,68,.2); }
+.px-view-btn { min-width:91px; height:43px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 14px; border:1px solid #344b5e; border-radius:11px; background:transparent; color:#40b8f0; font-size:13px; font-weight:700; cursor:pointer; }
+.px-view-btn:hover:not(:disabled) { background:rgba(56,189,248,.1); border-color:#42b9ef; }
+.px-view-btn:disabled { opacity:.35; cursor:not-allowed; }
+.px-delete-btn { width:43px; height:43px; display:grid; place-items:center; border:1px solid #34343d; border-radius:10px; background:#202027; color:#858995; font-size:17px; cursor:pointer; }
+.px-delete-btn:hover { color:#fb7185; border-color:#a43d4c; background:rgba(239,68,68,.08); }
+.px-submitted { color:#858b99; font-size:11px; white-space:nowrap; }
+.pagination-dots { color:var(--muted); padding:7px; }
+@media (max-width:900px) {
+ .px-report-card { grid-template-columns:minmax(0,1fr) auto auto; gap:12px; }
+ .px-document { grid-column:1 / -1; }
+ .px-submitted { display:none; }
+}
+@media (max-width:560px) {
+ .history-table-wrap { overflow:visible; }
+ .px-report-card { grid-template-columns:1fr 1fr; gap:12px; padding:14px; }
+ .px-document { grid-column:1 / -1; }
+ .px-score { justify-content:flex-start; gap:7px; }
+ .px-score-label { font-size:12px; }
+ .px-score-ring { width:45px; height:45px; flex-basis:45px; }
+ .px-status { justify-self:start; padding:9px 11px; font-size:11px; }
+ .px-view-btn { justify-self:end; min-width:80px; }
+ .px-delete-btn { grid-column:2; justify-self:end; width:38px; height:38px; }
+}
+body.light .px-report-card { background:#fff; border-color:rgba(20,25,40,.12); }
+body.light .px-doc-copy strong { color:#202335; }
+body.light .px-file-icon { background:#f1f4f8; }
+body.light .px-score-ring { background:radial-gradient(circle,#fff 63%,transparent 65%),conic-gradient(#36b9ef calc(var(--pct)*1%),#e1e6ec 0); }
+body.light .px-score.ai .px-score-ring { background:radial-gradient(circle,#fff 63%,transparent 65%),conic-gradient(#31c3d2 calc(var(--pct)*1%),#e1e6ec 0); }
+body.light .px-score-ring b { color:#202335; }
