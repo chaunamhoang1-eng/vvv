@@ -751,7 +751,65 @@ body.light .nav-icon.active {
   color: #5548c9;
 }
 
+.px-score-ring {
+  --pct: 0;
 
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 50%;
+
+  background:
+    radial-gradient(
+      closest-side,
+      #17191f 78%,
+      transparent 80%
+    ),
+    conic-gradient(
+      #38bdf8 calc(var(--pct) * 1%),
+      rgba(100,116,139,.22) 0
+    );
+
+  border: 2px solid rgba(56,189,248,.18);
+
+  color: #38bdf8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.px-score.ai .px-score-ring {
+  background:
+    radial-gradient(
+      closest-side,
+      #17191f 78%,
+      transparent 80%
+    ),
+    conic-gradient(
+      #28c6d5 calc(var(--pct) * 1%),
+      rgba(100,116,139,.22) 0
+    );
+
+  color: #28c6d5;
+}
+
+.px-score-ring.no-score {
+  background:
+    radial-gradient(
+      closest-side,
+      #17191f 78%,
+      transparent 80%
+    ),
+    conic-gradient(
+      rgba(100,116,139,.22) 100%,
+      rgba(100,116,139,.22) 0
+    );
+
+  color: #9297a2;
+}
 /* RESPONSIVE */
 
 @media (max-width: 850px) {
