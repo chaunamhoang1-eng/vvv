@@ -1,118 +1,160 @@
 import mongoose from "mongoose";
 
-const orderSchema = new mongoose.Schema(
-  {
-    firebaseUid: {
-      type: String,
-      index: true,
-      required: false
-    },
-
-    email: {
-      type: String,
-      required: true
-    },
-
-    filename: {
-      type: String,
-      required: true
-    },
-
-    storedName: {
-      type: String,
-      required: true
-    },
-
-    fileURL: {
-      type: String,
-      required: true
-    },
-
-    aiReport: {
-      filename: String,
-      storedName: String,
-      percentage: Number
-    },
-
-    plagReport: {
-      filename: String,
-      storedName: String,
-      percentage: Number
-    },
-
-    status: {
-      type: String,
-      enum: ["pending", "processing", "completed", "partial", "timeout", "failed"],
-      default: "pending"
-    },
-
-    processing: {
-      type: Boolean,
-      default: false
-    },
-
-    // Website upload reserves the credit in routes/upload.js.
-    creditDeducted: {
-      type: Boolean,
-      default: false
-    },
-
-    retryCount: {
-      type: Number,
-      default: 0
-    },
-
-    // EliteWorks reconciliation fields (website orders only).
-    providerCheckId: {
-      type: String,
-      default: null,
-      index: true
-    },
-    providerStatus: {
-      type: String,
-      default: null
-    },
-    idempotencyKey: {
-      type: String,
-      default: null
-    },
-    processingStartedAt: {
-      type: Date,
-      default: null
-    },
-    lastPolledAt: {
-      type: Date,
-      default: null
-    },
-    errorMessage: {
-      type: String,
-      default: null
-    },
-
-    completedAt: {
-      type: Date
-    },
-
-    completedBy: {
-      type: String,
-      default: null
-    },
-
-    source: {
-      type: String,
-      enum: ["website", "api"],
-      default: "website"
-    },
-
-    discord_messages: [
-      {
-        url: String,
-        messageId: String
-      }
-    ]
+const orderSchema = new mongoose.Schema({
+  firebaseUid: {
+    type: String,
+    index: true,
+    required: false
   },
-  { timestamps: true }
-);
+
+  email: {
+    type: String,
+    required: true
+  },
+
+  filename: {
+    type: String,
+    required: true
+  },
+
+  storedName: {
+    type: String,
+    required: true
+  },
+
+  fileURL: {
+    type: String,
+    required: true
+  },
+
+  aiReport: {
+    filename: String,
+    storedName: String,
+    percentage: Number
+  },
+
+  plagReport: {
+    filename: String,
+    storedName: String,
+    percentage: Number
+  },
+
+  // EliteWorks scores, viewer link and report expiry.
+  ai: {
+    type: String,
+    default: null
+  },
+
+  similarity: {
+    type: String,
+    default: null
+  },
+
+  viewerUrl: {
+    type: String,
+    default: null
+  },
+
+  reportsExpiresAt: {
+    type: Date,
+    default: null
+  },
+
+  aiReportAvailable: {
+    type: Boolean,
+    default: false
+  },
+
+  similarityReportAvailable: {
+    type: Boolean,
+    default: false
+  },
+
+  status: {
+    type: String,
+    enum: [
+      "pending",
+      "processing",
+      "completed",
+      "partial",
+      "timeout",
+      "failed"
+    ],
+    default: "pending"
+  },
+
+  processing: {
+    type: Boolean,
+    default: false
+  },
+
+  // Website upload reserves the credit in routes/upload.js.
+  creditDeducted: {
+    type: Boolean,
+    default: false
+  },
+
+  retryCount: {
+    type: Number,
+    default: 0
+  },
+
+  // EliteWorks reconciliation fields (website orders only).
+  providerCheckId: {
+    type: String,
+    default: null,
+    index: true
+  },
+
+  providerStatus: {
+    type: String,
+    default: null
+  },
+
+  idempotencyKey: {
+    type: String,
+    default: null
+  },
+
+  processingStartedAt: {
+    type: Date,
+    default: null
+  },
+
+  lastPolledAt: {
+    type: Date,
+    default: null
+  },
+
+  errorMessage: {
+    type: String,
+    default: null
+  },
+
+  completedAt: {
+    type: Date
+  },
+
+  completedBy: {
+    type: String,
+    default: null
+  },
+
+  source: {
+    type: String,
+    enum: ["website", "api"],
+    default: "website"
+  },
+
+  discord_messages: [
+    {
+      url: String,
+      messageId: String
+    }
+  ]
+}, {
+  timestamps: true
+});
 
 // Prevent duplicate orders for same file.
 orderSchema.index(
