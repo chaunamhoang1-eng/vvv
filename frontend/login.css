@@ -259,6 +259,7 @@ button, input {
   min-height: 100vh;
   padding: 90px 7%;
   background: rgba(7,7,11,.42);
+  min-width: 0;
 }
 
 /* =========================================
@@ -267,13 +268,12 @@ button, input {
 
 .card-3d {
   position: relative;
-  width: min(100%, 460px);
+  width: min(100%, 430px);
   min-height: 560px;
   margin: 0 auto;
   transform-style: preserve-3d;
   transition: transform .8s cubic-bezier(.4,.2,.2,1);
 }
-
 .card-3d.state-login {
   transform: rotateY(0deg);
 }
@@ -882,7 +882,7 @@ button, input {
 
   body:not(.forgot-page) .card-3d {
     width: 100%;
-    max-width: 490px;
+    max-width: 430px;
     min-height: 560px;
   }
 
