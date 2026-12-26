@@ -1,0 +1,385 @@
+// EliteWorks adapter for normal PlagX website orders (Order model).
+// API customers continue using services/eliteWorksCheck.js and ApiOrder.
+import axios from "axios";
+import crypto from "node:crypto";
+import FormData from "form-data";
+import Order from "../models/Order.js";
+import { updateDiscordOrder } from "../utils/discordWebhook.js";
+
+const API = "https://main-api-app.fly.dev/api/v1";
+const POLL_INTERVAL = 20_000;
+const MAX_POLLS = 60; // 20 minutes per processing run
+const STALE_LOCK_MS = 5 * 60_000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function authHeaders() {
+  if (!process.env.ELITEWORKS_API_KEY) {
+    throw new Error("ELITEWORKS_API_KEY is not configured");
+  }
+  return { Authorization: `Bearer ${process.env.ELITEWORKS_API_KEY}` };
+}
+
+async function submitCheck(order) {
+  const response = await axios.post(
+    `${API}/similarity/checks`,
+    { url: order.fileURL },
+    {
+      headers: {
+        ...authHeaders(),
+        "Content-Type": "application/json",
+        "Idempotency-Key": order.idempotencyKey
+      },
+      timeout: 60_000,
+      validateStatus: () => true
+    }
+  );
+
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(
+      response.data?.error?.message ||
+      `EliteWorks submission failed (${response.status})`
+    );
+  }
+  if (!response.data?.id) {
+    throw new Error("EliteWorks response did not contain check.id");
+  }
+  return response.data;
+}
+
+async function getCheck(checkId) {
+  const response = await axios.get(
+    `${API}/similarity/checks/${encodeURIComponent(checkId)}`,
+    {
+      headers: authHeaders(),
+      timeout: 30_000,
+      validateStatus: () => true
+    }
+  );
+
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(
+      response.data?.error?.message ||
+      `EliteWorks status request failed (${response.status})`
+    );
+  }
+  return response.data;
+}
+
+async function downloadReport(checkId, kind) {
+  const response = await axios.get(
+    `${API}/similarity/checks/${encodeURIComponent(checkId)}/reports/${kind}`,
+    {
+      headers: authHeaders(),
+      responseType: "arraybuffer",
+      timeout: 120_000,
+      validateStatus: () => true
+    }
+  );
+
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`EliteWorks ${kind} PDF download failed (${response.status})`);
+  }
+
+  const contentType = String(response.headers["content-type"] || "").toLowerCase();
+  if (contentType.includes("application/json")) {
+    throw new Error(`EliteWorks returned JSON instead of the ${kind} PDF`);
+  }
+
+  const buffer = Buffer.from(response.data);
+  if (!buffer.length || buffer.subarray(0, 5).toString() !== "%PDF-") {
+    throw new Error(`EliteWorks ${kind} response is not a valid PDF`);
+  }
+  return buffer;
+}
+
+async function uploadToPinata(buffer, filename) {
+  if (!process.env.PINATA_JWT) throw new Error("PINATA_JWT is not configured");
+
+  const form = new FormData();
+  form.append("file", buffer, {
+    filename,
+    contentType: "application/pdf"
+  });
+  form.append("pinataMetadata", JSON.stringify({ name: filename }));
+
+  const response = await axios.post(
+    "https://api.pinata.cloud/pinning/pinFileToIPFS",
+    form,
+    {
+      headers: {
+        ...form.getHeaders(),
+        Authorization: `Bearer ${process.env.PINATA_JWT}`
+      },
+      maxBodyLength: Infinity,
+      maxContentLength: Infinity,
+      timeout: 120_000
+    }
+  );
+
+  if (!response.data?.IpfsHash) {
+    throw new Error("Pinata did not return IpfsHash");
+  }
+
+  const gateway = (
+    process.env.PINATA_GATEWAY || "https://gateway.pinata.cloud/ipfs"
+  ).replace(/\/$/, "");
+
+  return `${gateway}/${response.data.IpfsHash}`;
+}
+
+function toPercentage(value) {
+  if (value === null || value === undefined || value === "") return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+async function updateDiscord(orderId) {
+  const order = await Order.findById(orderId);
+  if (!order?.discord_messages?.length) return;
+
+  try {
+    await updateDiscordOrder(order, order.discord_messages);
+  } catch (error) {
+    // A Discord edit failure must not change a completed report.
+    console.error(
+      "EliteWorks website Discord update failed:",
+      orderId.toString(),
+      error.message
+    );
+  }
+}
+
+export async function processWebsiteEliteWorks(orderId) {
+  const staleBefore = new Date(Date.now() - STALE_LOCK_MS);
+
+  // Atomic claim. A saved providerCheckId/idempotencyKey makes retries safe.
+  const order = await Order.findOneAndUpdate(
+    {
+      _id: orderId,
+      status: { $in: ["pending", "processing", "timeout"] },
+      $or: [
+        { processing: false },
+        { processing: { $exists: false } },
+        { processing: true, processingStartedAt: { $lt: staleBefore } },
+        {
+          processing: true,
+          processingStartedAt: { $exists: false },
+          createdAt: { $lt: staleBefore }
+        }
+      ]
+    },
+    {
+      $set: {
+        status: "processing",
+        processing: true,
+        processingStartedAt: new Date()
+      }
+    },
+    { new: true }
+  );
+
+  if (!order) return;
+
+  try {
+    if (!order.idempotencyKey) {
+      order.idempotencyKey = `plagx-web-${order._id}-${crypto.randomUUID()}`;
+      await Order.updateOne(
+        { _id: order._id },
+        { $set: { idempotencyKey: order.idempotencyKey } }
+      );
+    }
+
+    let check;
+
+    if (order.providerCheckId) {
+      check = await getCheck(order.providerCheckId);
+    } else {
+      check = await submitCheck(order);
+
+      // Persist the provider ID immediately. Never submit a fresh check after this.
+      await Order.updateOne(
+        { _id: order._id, processing: true },
+        {
+          $set: {
+            providerCheckId: check.id,
+            providerStatus: check.status || "processing",
+            processingStartedAt: new Date()
+          }
+        }
+      );
+    }
+
+    for (
+      let poll = 0;
+      check.status === "processing" && poll < MAX_POLLS;
+      poll++
+    ) {
+      await sleep(POLL_INTERVAL);
+      check = await getCheck(order.providerCheckId);
+
+      await Order.updateOne(
+        { _id: order._id, processing: true },
+        {
+          $set: {
+            providerStatus: check.status || "processing",
+            lastPolledAt: new Date(),
+            processingStartedAt: new Date()
+          }
+        }
+      );
+    }
+
+    if (check.status === "failed") {
+      await Order.updateOne(
+        { _id: order._id, status: "processing" },
+        {
+          $set: {
+            status: "failed",
+            providerStatus: "failed",
+            processing: false,
+            processingStartedAt: null,
+            errorMessage: String(
+              check.error?.message || "EliteWorks check failed"
+            ).slice(0, 1000)
+          }
+        }
+      );
+      return;
+    }
+
+    if (check.status !== "completed") {
+      await Order.updateOne(
+        { _id: order._id, status: "processing" },
+        {
+          $set: {
+            status: "timeout",
+            processing: false,
+            processingStartedAt: null,
+            providerStatus: check.status || "processing",
+            errorMessage:
+              "Polling window ended. The same EliteWorks check will be resumed."
+          }
+        }
+      );
+      return;
+    }
+
+    // Refresh completed payload in case report availability appeared after polling.
+    check = await getCheck(order.providerCheckId);
+    const flags = check.reports || {};
+    const latest = await Order.findById(order._id).lean();
+
+    let aiReport = latest?.aiReport?.storedName ? latest.aiReport : undefined;
+    let plagReport = latest?.plagReport?.storedName ? latest.plagReport : undefined;
+
+    if (flags.ai && !aiReport) {
+      const filename = `${order._id}-ai.pdf`;
+      const storedName = await uploadToPinata(
+        await downloadReport(order.providerCheckId, "ai"),
+        filename
+      );
+      aiReport = {
+        filename,
+        storedName,
+        percentage: toPercentage(check.ai)
+      };
+      await Order.updateOne(
+        { _id: order._id, processing: true },
+        { $set: { aiReport, processingStartedAt: new Date() } }
+      );
+    }
+
+    if (flags.similarity && !plagReport) {
+      const filename = `${order._id}-similarity.pdf`;
+      const storedName = await uploadToPinata(
+        await downloadReport(order.providerCheckId, "similarity"),
+        filename
+      );
+      plagReport = {
+        filename,
+        storedName,
+        percentage: toPercentage(check.similarity)
+      };
+      await Order.updateOne(
+        { _id: order._id, processing: true },
+        { $set: { plagReport, processingStartedAt: new Date() } }
+      );
+    }
+
+    // Do not deduct/refund credits here: upload.js already reserved one credit.
+    const finalStatus = (aiReport || plagReport) ? "completed" : "partial";
+
+    const completed = await Order.findOneAndUpdate(
+      {
+        _id: order._id,
+        status: "processing",
+        processing: true,
+        creditDeducted: true
+      },
+      {
+        $set: {
+          status: finalStatus,
+          providerStatus: "completed",
+          processing: false,
+          processingStartedAt: null,
+          completedAt: new Date(),
+          completedBy: "system",
+          aiReport: aiReport || {},
+          plagReport: plagReport || {},
+          errorMessage: null
+        }
+      },
+      { new: true }
+    );
+
+    if (completed) await updateDiscord(completed._id);
+  } catch (error) {
+    console.error(
+      "EliteWorks website processing error:",
+      orderId.toString(),
+      error.message
+    );
+
+    // Ambiguous network/storage failures remain recoverable; don't refund or
+    // create a second provider check. Recovery reuses the persisted check ID/key.
+    await Order.updateOne(
+      { _id: orderId, status: "processing" },
+      {
+        $set: {
+          status: "timeout",
+          processing: false,
+          processingStartedAt: null,
+          errorMessage: String(error.message).slice(0, 1000)
+        }
+      }
+    );
+  }
+}
+
+export async function recoverEliteWorksWebsiteOrders() {
+  const staleBefore = new Date(Date.now() - STALE_LOCK_MS);
+
+  const candidates = await Order.find({
+    status: { $in: ["pending", "processing", "timeout"] },
+    $or: [
+      { processing: false },
+      { processing: { $exists: false } },
+      { processing: true, processingStartedAt: { $lt: staleBefore } },
+      {
+        processing: true,
+        processingStartedAt: { $exists: false },
+        createdAt: { $lt: staleBefore }
+      }
+    ]
+  })
+    .sort({ createdAt: 1 })
+    .limit(5)
+    .select("_id")
+    .lean();
+
+  for (const candidate of candidates) {
+    processWebsiteEliteWorks(candidate._id).catch(error => {
+      console.error("EliteWorks website recovery error:", error.message);
+    });
+  }
+}
