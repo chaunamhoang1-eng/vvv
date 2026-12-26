@@ -225,13 +225,19 @@ order.providerCheckId = checkId;
 order.providerStatus = check.status || "processing";
     }
 
-    for (
-      let poll = 0;
-      check.status === "processing" && poll < MAX_POLLS;
-      poll++
-    ) {
-      await sleep(POLL_INTERVAL);
-      check = await getCheck(order.providerCheckId);
+for (
+  let poll = 0;
+  check.status === "processing" && poll < MAX_POLLS;
+  poll++
+) {
+  if (!order.providerCheckId) {
+    throw new Error(
+      "Cannot poll EliteWorks: website order check ID is missing"
+    );
+  }
+
+  await sleep(POLL_INTERVAL);
+  check = await getCheck(order.providerCheckId);
 
       await Order.updateOne(
         { _id: order._id, processing: true },
