@@ -6,7 +6,7 @@ const router = express.Router();
 
 const STUDYSOLUTIONS_URL = "https://www.studysolutions.app/api/v1";
 
-const MAX_WORDS = 25000;
+const MAX_WORDS = 500;
 const MIN_WORDS = 10;
 
 const PRICE_PER_1000_WORDS = 0.10;
