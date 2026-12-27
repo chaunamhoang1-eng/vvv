@@ -3,9 +3,17 @@ import mongoose from "mongoose";
 
 const humanizeJobSchema = new mongoose.Schema(
   {
+    // Legacy field retained for older Halus records.
     halusJobId: {
       type: String,
-      required: true,
+      default: null,
+      index: true
+    },
+
+    // StudySolutions request ID.
+    providerRequestId: {
+      type: String,
+      default: null,
       index: true
     },
 
@@ -32,24 +40,31 @@ const humanizeJobSchema = new mongoose.Schema(
       min: 0
     },
 
-    // Legacy field retained for existing job records.
+    // Legacy billing field. New jobs use costCents.
     creditsCharged: {
       type: Number,
       default: 0,
       min: 0
     },
 
-    // New USD-based charge stored in cents.
-    // Example: $0.10 = 10 cents.
+    // PlagX charge stored in cents.
     costCents: {
       type: Number,
       default: 0,
       min: 0
     },
 
+    // StudySolutions usage information.
     wordsCharged: {
       type: Number,
-      default: 0
+      default: 0,
+      min: 0
+    },
+
+    outputWords: {
+      type: Number,
+      default: 0,
+      min: 0
     },
 
     resultText: {
