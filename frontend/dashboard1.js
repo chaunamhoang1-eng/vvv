@@ -1,4 +1,3 @@
-
 import {
   initializeApp,
   getApps
@@ -36,6 +35,7 @@ await setPersistence(auth, browserLocalPersistence);
 const $ = id => document.getElementById(id);
 
 let reports = [];
+let humanizerHistory = [];
 let activeFilter = "all";
 
 const TURNITIN_COLOR = "#34d399";
@@ -616,8 +616,53 @@ function updateRing(elementId, percentage, color) {
 }
 
 // =========================================
-// ACTIVITY
+// ACTIVITY: TURNITIN + HUMANIZER
 // =========================================
+
+function getActivityDate(item) {
+  return (
+    item?.createdAt ||
+    item?.created_at ||
+    item?.completedAt ||
+    item?.completed_at ||
+    item?.timestamp ||
+    item?.date ||
+    null
+  );
+}
+
+function getHumanizerWordCount(item) {
+  const candidates = [
+    item?.wordCount,
+    item?.word_count,
+    item?.words,
+    item?.inputWordCount,
+    item?.input_word_count,
+    item?.metadata?.wordCount,
+    item?.metadata?.word_count
+  ];
+
+  for (const value of candidates) {
+    const number = Number(value);
+
+    if (Number.isFinite(number) && number >= 0) {
+      return Math.floor(number);
+    }
+  }
+
+  // Fall back to counting words in stored input text, if available.
+  const sourceText =
+    item?.inputText ||
+    item?.input_text ||
+    item?.originalText ||
+    item?.original_text ||
+    item?.text ||
+    "";
+
+  return String(sourceText).trim()
+    ? String(sourceText).trim().split(/\s+/).length
+    : 0;
+}
 
 function showEmpty(title, message) {
   const list = $("activityList");
@@ -633,84 +678,170 @@ function showEmpty(title, message) {
   `;
 }
 
-function renderActivity() {
-  const items = activeFilter === "humanizer"
-    ? []
-    : reports;
+function renderTurnitinActivity(report) {
+  const row = document.createElement("a");
 
+  row.className = "activity-item";
+  row.href = "/dashboard.html";
+
+  const icon = document.createElement("span");
+
+  icon.className = "activity-icon";
+  icon.textContent = "↗";
+
+  const copy = document.createElement("span");
+
+  copy.className = "activity-copy";
+
+  const name = document.createElement("b");
+
+  name.textContent =
+    report.filename ||
+    report.originalName ||
+    "Turnitin document";
+
+  const date = document.createElement("small");
+
+  date.textContent = dateLabel(getActivityDate(report));
+
+  copy.append(name, date);
+
+  const status = document.createElement("span");
+
+  status.className =
+    "status" +
+    (["pending", "processing"].includes(
+      String(report.status || "").toLowerCase()
+    ) ? " pending" : "");
+
+  status.textContent = report.status || "Submitted";
+
+  row.append(icon, copy, status);
+
+  return row;
+}
+
+function renderHumanizerActivity(item) {
+  const row = document.createElement("a");
+
+  row.className = "activity-item";
+  row.href = "/humanize-history.html";
+
+  const icon = document.createElement("span");
+
+  icon.className = "activity-icon humanizer-activity-icon";
+  icon.textContent = "✦";
+
+  const copy = document.createElement("span");
+
+  copy.className = "activity-copy";
+
+  const words = getHumanizerWordCount(item);
+
+  const title = document.createElement("b");
+
+  title.textContent =
+    `Humanized ${formatNumber(words)} words`;
+
+  const date = document.createElement("small");
+
+  date.textContent = dateLabel(getActivityDate(item));
+
+  copy.append(title, date);
+
+  row.append(icon, copy);
+
+  return row;
+}
+
+function renderActivity() {
   const list = $("activityList");
 
   if (!list) return;
 
   list.innerHTML = "";
 
+  let items = [];
+
+  if (activeFilter === "turnitin") {
+    items = reports.map(item => ({
+      type: "turnitin",
+      item,
+      date: getActivityDate(item)
+    }));
+
+  } else if (activeFilter === "humanizer") {
+    items = humanizerHistory.map(item => ({
+      type: "humanizer",
+      item,
+      date: getActivityDate(item)
+    }));
+
+  } else {
+    items = [
+      ...reports.map(item => ({
+        type: "turnitin",
+        item,
+        date: getActivityDate(item)
+      })),
+
+      ...humanizerHistory.map(item => ({
+        type: "humanizer",
+        item,
+        date: getActivityDate(item)
+      }))
+    ];
+  }
+
+  // Sort both activity types by newest date.
+  items.sort((a, b) => {
+    const aTime = a.date
+      ? new Date(a.date).getTime()
+      : 0;
+
+    const bTime = b.date
+      ? new Date(b.date).getTime()
+      : 0;
+
+    return bTime - aTime;
+  });
+
   if (!items.length) {
+    const isHumanizer = activeFilter === "humanizer";
+
     showEmpty(
-      activeFilter === "humanizer"
+      isHumanizer
         ? "Humanizer activity"
         : "No activity yet",
 
-      activeFilter === "humanizer"
-        ? "Open Humanizer to start working with text."
-        : "Your completed and processing Turnitin submissions will appear here."
+      isHumanizer
+        ? "Your completed Humanizer requests will appear here."
+        : "Your recent Turnitin and Humanizer activity will appear here."
     );
 
     setText(
       "activityCount",
-      activeFilter === "humanizer"
+      isHumanizer
         ? "Humanizer workspace"
-        : "0 recent reports"
+        : "0 recent activities"
     );
 
     return;
   }
 
-  items.slice(0, 12).forEach(report => {
-    const row = document.createElement("a");
-
-    row.className = "activity-item";
-    row.href = "/dashboard.html";
-
-    const icon = document.createElement("span");
-
-    icon.className = "activity-icon";
-    icon.textContent = "↗";
-
-    const copy = document.createElement("span");
-
-    copy.className = "activity-copy";
-
-    const name = document.createElement("b");
-
-    name.textContent =
-      report.filename ||
-      report.originalName ||
-      "Turnitin document";
-
-    const date = document.createElement("small");
-
-    date.textContent = dateLabel(report.createdAt);
-
-    copy.append(name, date);
-
-    const status = document.createElement("span");
-
-    status.className =
-      "status" +
-      (["pending", "processing"].includes(report.status)
-        ? " pending"
-        : "");
-
-    status.textContent = report.status || "Submitted";
-
-    row.append(icon, copy, status);
+  items.slice(0, 12).forEach(entry => {
+    const row = entry.type === "humanizer"
+      ? renderHumanizerActivity(entry.item)
+      : renderTurnitinActivity(entry.item);
 
     list.append(row);
   });
 
+  const count = items.length;
+
   setText(
     "activityCount",
-    `${items.length} recent report${items.length === 1 ? "" : "s"}`
+    `${count} recent activit${count === 1 ? "y" : "ies"}`
   );
 }
 
@@ -728,13 +859,17 @@ async function loadUsage() {
     }
 
     const data = await response.json();
+
     const turnitin = data.turnitin || {};
 
     const remainingCredits = Number(
       turnitin.remaining ?? data.credits ?? 0
     );
+
     const usedCredits = Number(turnitin.used ?? 0);
+
     const purchasedCredits = Number(turnitin.purchased ?? 0);
+
     const usedPercentage =
       turnitin.usedPercentage ?? turnitin.percentage;
 
@@ -743,39 +878,50 @@ async function loadUsage() {
     if (purchasedCredits <= 0) {
       setText("creditRing", "0%");
       setText("turnitinUsageText", "Purchase credits to track usage");
+
       updateRing("turnitinRing", 0, TURNITIN_COLOR);
+
     } else {
       const percentage = Number.isFinite(Number(usedPercentage))
         ? Math.max(0, Math.min(100, Number(usedPercentage)))
         : 0;
 
       setText("creditRing", formatPercentage(percentage));
+
       setText(
         "turnitinUsageText",
         `${formatNumber(usedCredits)} used of ${formatNumber(purchasedCredits)} credits`
       );
+
       updateRing("turnitinRing", percentage, TURNITIN_COLOR);
     }
+
   } catch (error) {
     console.warn("Could not load Turnitin usage:", error);
+
     setText("creditCount", "0");
     setText("creditRing", "0%");
     setText("turnitinUsageText", "Usage unavailable");
+
     updateRing("turnitinRing", 0, TURNITIN_COLOR);
   }
 
   // -------- HUMANIZER USD WALLET --------
-  // This endpoint is independent of /api/user/status. A wallet error
-  // must not affect Turnitin credits or the rest of the dashboard.
+  // This endpoint is independent of /api/user/status.
+  // A wallet error must not affect Turnitin credits.
   try {
     const response = await authFetch("/api/humanize/credits");
 
     if (!response.ok) {
-      throw new Error(`Humanizer balance request failed (${response.status})`);
+      throw new Error(
+        `Humanizer balance request failed (${response.status})`
+      );
     }
 
     const data = await response.json();
+
     const balanceUsd = Number(data.humanizerBalance ?? 0);
+
     const availableWords = Number(
       data.availableWords ?? Math.floor(balanceUsd * 10000)
     );
@@ -787,26 +933,85 @@ async function loadUsage() {
       throw new Error("Invalid Humanizer wallet response");
     }
 
-    setText("humanizerWordsRemaining", formatNumber(availableWords));
+    setText(
+      "humanizerWordsRemaining",
+      formatNumber(availableWords)
+    );
 
-    // No historical used/purchased counters are returned by this wallet
-    // endpoint, so do not invent usage statistics. The ring represents
-    // whether the wallet currently has funds available.
+    // The ring represents whether wallet funds are available.
     const hasBalance = balanceUsd > 0;
-    setText("humanizerPercentage", hasBalance ? "100%" : "0%");
+
+    setText(
+      "humanizerPercentage",
+      hasBalance ? "100%" : "0%"
+    );
+
     setText(
       "humanizerUsageText",
       hasBalance
         ? `$${balanceUsd.toFixed(2)} wallet balance · approximately ${formatNumber(availableWords)} words available`
         : "Add funds to your Humanizer wallet"
     );
-    updateRing("humanizerRing", hasBalance ? 100 : 0, HUMANIZER_COLOR);
+
+    updateRing(
+      "humanizerRing",
+      hasBalance ? 100 : 0,
+      HUMANIZER_COLOR
+    );
+
   } catch (error) {
     console.warn("Could not load Humanizer wallet:", error);
+
     setText("humanizerWordsRemaining", "—");
     setText("humanizerPercentage", "—");
     setText("humanizerUsageText", "Balance unavailable");
+
     updateRing("humanizerRing", 0, HUMANIZER_COLOR);
+  }
+}
+
+// =========================================
+// LOAD HUMANIZER HISTORY
+// =========================================
+
+async function loadHumanizerHistory() {
+  try {
+    const response = await authFetch(
+      "/api/humanize/history?limit=12"
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        `Humanizer history request failed (${response.status})`
+      );
+    }
+
+    const data = await response.json();
+
+    // Support common response formats.
+    humanizerHistory = Array.isArray(data.history)
+      ? data.history
+      : Array.isArray(data.items)
+        ? data.items
+        : Array.isArray(data.reports)
+          ? data.reports
+          : Array.isArray(data.results)
+            ? data.results
+            : Array.isArray(data)
+              ? data
+              : [];
+
+    renderActivity();
+
+  } catch (error) {
+    console.warn(
+      "Could not load Humanizer history:",
+      error
+    );
+
+    humanizerHistory = [];
+
+    renderActivity();
   }
 }
 
@@ -861,7 +1066,8 @@ async function loadReports() {
 async function loadDashboard() {
   await Promise.all([
     loadUsage(),
-    loadReports()
+    loadReports(),
+    loadHumanizerHistory()
   ]);
 }
 
@@ -877,7 +1083,7 @@ document.querySelectorAll(".tab").forEach(button => {
 
     button.classList.add("active");
 
-    activeFilter = button.dataset.filter;
+    activeFilter = button.dataset.filter || "all";
 
     renderActivity();
   });
@@ -900,7 +1106,7 @@ onAuthStateChanged(auth, async user => {
   // Populate profile with Firebase user details.
   setProfile(user);
 
-  // Load existing dashboard data.
+  // Load dashboard data.
   await loadDashboard();
 
   // Initialize hidden selector.
