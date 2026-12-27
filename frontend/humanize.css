@@ -26,7 +26,7 @@ body {
 }
 button, input, textarea, select { font: inherit; }
 button:disabled { opacity: .45; cursor: not-allowed; }
-.container { width: min(100% - 56px, 1480px); margin: 0 auto; }
+.container { width: min(100% - 40px, 1120px); margin: 0 auto; }
 .site-header {
   min-height: 82px; display: flex; align-items: center; justify-content: space-between;
   gap: 22px; border-bottom: 1px solid #17151d; margin-bottom: 42px;
@@ -56,10 +56,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .panel-icon { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid #383044; border-radius: 10px; color: #c5a5ff; background: #191323; font-size: 17px; }
 .output-icon { color: #6de2c2; border-color: #21473e; background: #10201e; }
 .toolbar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.model-control { display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 10px; border: 1px solid #302d38; border-radius: 20px; background: #17151c; }
-.model-control label { color: #aaa5b2; font-size: 11px; white-space: nowrap; }
-#toneSelect { max-width: 115px; border: 0; outline: 0; background: transparent; color: #e4dfea; font-size: 11px; font-weight: 700; cursor: pointer; }
-#toneSelect option { background: #17151c; color: #fff; }
 .toolbar-chip, .ai-chip, .status-chip {
   display: inline-flex; align-items: center; justify-content: center; min-height: 33px;
   padding: 0 12px; border: 1px solid #302d38; border-radius: 20px;
@@ -77,7 +73,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 #fileInput { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #selectedFileName { color: #777281; font-size: 11px; overflow-wrap: anywhere; }
 #inputText {
-  display: block; width: 100%; min-height: 440px; padding: 24px 25px; resize: vertical;
+  display: block; width: 100%; min-height: 450px; height: 450px; padding: 24px 25px; resize: vertical;
   border: 1px solid #383342; border-radius: 15px; outline: none; background: var(--panel-inner);
   color: #eae7f0; font-size: 15px; line-height: 1.8; transition: border-color .2s, box-shadow .2s;
 }
@@ -140,11 +136,20 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .panel-header { align-items: flex-start; flex-direction: column; gap: 10px; }
   .panel-header .toolbar { width: 100%; justify-content: flex-start; }
   .panel-heading h1, .panel-heading h2 { font-size: 9px; letter-spacing: 2px; }
-  .model-control { min-height: 31px; }
   .toolbar-chip, .ai-chip, .status-chip { min-height: 31px; padding: 0 9px; font-size: 10px; }
   #inputText { min-height: 300px; padding: 17px; font-size: 14px; }
   .output-content { min-height: 300px; padding: 17px; font-size: 14px; }
   .output-placeholder { min-height: 260px; }
   .usage-meta { gap: 9px; font-size: 10px; }
   .pricing-note { font-size: 9px; }
+}
+
+/* StudySolutions-like centered editor proportions */
+.site-header { margin-bottom: 26px; }
+.editor-card { padding: 24px; }
+#inputText { min-height: 450px; height: 450px; }
+.toolbar { gap: 8px; }
+@media (max-width: 600px) {
+  .editor-card { padding: 14px; }
+  #inputText { min-height: 320px; height: 320px; }
 }
