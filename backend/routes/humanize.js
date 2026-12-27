@@ -1,23 +1,11 @@
-
 import express from "express";
-import crypto from "node:crypto";
 import User from "../models/user.js";
-import HumanizeJob from "../models/HumanizeJob.js";
 
 const router = express.Router();
 
-const STUDYSOLUTIONS_URL =
-  "https://www.studysolutions.app/api/v1/humanize";
-
-const SUBMIT_TIMEOUT_MS = 180000;
-const STATUS_TIMEOUT_MS = 30000;
-
-const MIN_WORDS = 10;
+const STUDYSOLUTIONS_URL = "https://www.studysolutions.app/api/v1";
 const MAX_WORDS = 25000;
-
-// ========================================
-// HELPERS
-// ========================================
+const MIN_WORDS = 10;
 
 function requireLogin(req, res, next) {
   if (!req.firebaseUser?.uid) {
@@ -29,38 +17,78 @@ function requireLogin(req, res, next) {
   next();
 }
 
-function countWords(text) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
+function getStudySolutionsHeaders() {
+  const key = process.env.SS_API_KEY;
 
-// $0.10 per 1,000 words.
-// 1 cent per 100 words, rounded up.
-function calculateCostCents(wordCount) {
-  return wordCount > 0 ? Math.ceil(wordCount / 100) : 0;
-}
-
-function formatUsd(cents) {
-  return `$${(Number(cents || 0) / 100).toFixed(2)}`;
-}
-
-function getHeaders() {
-  if (!process.env.SS_API_KEY) {
+  if (!key) {
     throw new Error("SS_API_KEY is missing");
   }
 
   return {
-    Authorization: `Bearer ${process.env.SS_API_KEY}`,
+    Authorization: `Bearer ${key}`,
     "Content-Type": "application/json"
   };
 }
 
-function sendEvent(res, event) {
-  if (!res.destroyed && !res.writableEnded) {
-    res.write(`${JSON.stringify(event)}\n`);
-  }
+function countWords(value) {
+  const text = String(value || "").trim();
+
+  return text
+    ? text.split(/\s+/u).length
+    : 0;
 }
 
-async function refundBalance(firebaseUid, reference, costCents) {
+// $0.10 per 1,000 words.
+// Integer cents prevent floating-point billing errors.
+function calculateCostCents(words) {
+  return words > 0
+    ? Math.ceil(words / 100)
+    : 0;
+}
+
+function usd(cents) {
+  return Number(
+    (Number(cents || 0) / 100).toFixed(2)
+  );
+}
+
+async function readJson(response) {
+  const raw = await response.text();
+
+  let data = {};
+
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new Error(
+      `StudySolutions returned an invalid response (HTTP ${response.status})`
+    );
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      data?.error?.message ||
+      data?.error ||
+      data?.message ||
+      `StudySolutions request failed (HTTP ${response.status})`
+    );
+
+    error.status = response.status;
+    error.data = data;
+
+    throw error;
+  }
+
+  return data;
+}
+
+async function refundBalance(
+  firebaseUid,
+  costCents,
+  reason
+) {
+  if (!costCents) return;
+
   const result = await User.updateOne(
     { firebaseUid },
     {
@@ -71,562 +99,512 @@ async function refundBalance(firebaseUid, reference, costCents) {
   );
 
   if (result.modifiedCount !== 1) {
-    throw new Error("Humanizer balance refund failed");
-  }
+    console.error("[Humanizer] Refund failed", {
+      firebaseUid,
+      costCents,
+      reason
+    });
 
-  console.log("Humanizer refund:", {
-    firebaseUid,
-    reference,
-    amount: formatUsd(costCents)
-  });
+    throw new Error(
+      "Could not refund Humanizer balance"
+    );
+  }
 }
 
-// ========================================
-// BALANCE
 // GET /api/humanize/credits
-// ========================================
+router.get(
+  "/credits",
+  requireLogin,
+  async (req, res) => {
+    try {
+      const user = await User.findOne({
+        firebaseUid: req.firebaseUser.uid
+      })
+        .select("humanizerBalanceCents")
+        .lean();
 
-router.get("/credits", requireLogin, async (req, res) => {
-  try {
-    const user = await User.findOne({
-      firebaseUid: req.firebaseUser.uid
-    })
-      .select("humanizerBalanceCents")
-      .lean();
+      if (!user) {
+        return res.status(404).json({
+          error: "User account not found"
+        });
+      }
 
-    if (!user) {
-      return res.status(404).json({
-        error: "User account not found"
+      const humanizerBalanceCents =
+        user.humanizerBalanceCents ?? 0;
+
+      return res.json({
+        humanizerBalanceCents,
+        humanizerBalanceUsd: usd(
+          humanizerBalanceCents
+        )
+      });
+    } catch (error) {
+      console.error(
+        "[Humanizer] Balance read failed:",
+        error
+      );
+
+      return res.status(500).json({
+        error: "Unable to load Humanizer balance"
       });
     }
-
-    const balanceCents = user.humanizerBalanceCents ?? 0;
-
-    return res.json({
-      humanizerBalanceCents: balanceCents,
-      humanizerBalanceUsd: Number(
-        (balanceCents / 100).toFixed(2)
-      )
-    });
-  } catch (error) {
-    console.error("Humanizer balance error:", error);
-
-    return res.status(500).json({
-      error: "Unable to load Humanizer balance"
-    });
   }
-});
+);
 
-// ========================================
-// HUMANIZE
 // POST /api/humanize
-//
-// Streams NDJSON events from StudySolutions.
-// ========================================
+// Proxies StudySolutions NDJSON to the browser.
+// SS_API_KEY stays private on the server.
+router.post(
+  "/",
+  requireLogin,
+  async (req, res) => {
+    const firebaseUid = req.firebaseUser.uid;
 
-router.post("/", requireLogin, async (req, res) => {
-  const firebaseUid = req.firebaseUser.uid;
+    const text =
+      typeof req.body?.text === "string"
+        ? req.body.text.trim()
+        : "";
 
-  let reference;
-  let costCents = 0;
-  let balanceReserved = false;
-  let providerStarted = false;
-  let refundAttempted = false;
-  let savedJob = null;
+    const words = countWords(text);
 
-  try {
-    const { text, tone } = req.body || {};
-
-    if (typeof text !== "string" || !text.trim()) {
+    if (!text) {
       return res.status(400).json({
         error: "Please provide text to humanize"
       });
     }
 
-    const inputText = text.trim();
-    const wordCount = countWords(inputText);
-
-    if (wordCount < MIN_WORDS) {
+    if (words < MIN_WORDS) {
       return res.status(400).json({
-        error: `Minimum ${MIN_WORDS} words required`
+        error: `Please provide at least ${MIN_WORDS} words`
       });
     }
 
-    if (wordCount > MAX_WORDS) {
+    if (words > MAX_WORDS) {
       return res.status(400).json({
-        error: `Maximum ${MAX_WORDS} words allowed`
+        error: `Maximum ${MAX_WORDS.toLocaleString()} words are allowed`
       });
     }
 
-    costCents = calculateCostCents(wordCount);
+    const costCents = calculateCostCents(words);
 
-    // Check the user's account.
-    const account = await User.findOne({
-      firebaseUid
-    })
-      .select("humanizerBalanceCents")
-      .lean();
-
-    if (!account) {
-      return res.status(404).json({
-        error: "User account not found"
-      });
-    }
-
-    const currentBalance =
-      account.humanizerBalanceCents ?? 0;
-
-    // Atomically reserve the user's PlagX Humanizer balance.
-    // Standard plagiarism credits are never modified.
-    const updatedUser = await User.findOneAndUpdate(
-      {
-        firebaseUid,
-        humanizerBalanceCents: {
-          $gte: costCents
-        }
-      },
-      {
-        $inc: {
-          humanizerBalanceCents: -costCents
-        }
-      },
-      {
-        new: true
-      }
-    );
-
-    if (!updatedUser) {
-      return res.status(402).json({
-        error: "Insufficient Humanizer balance",
-        wordCount,
-        costCents,
-        costUsd: Number((costCents / 100).toFixed(2)),
-        humanizerBalanceCents: currentBalance,
-        humanizerBalanceUsd: Number(
-          (currentBalance / 100).toFixed(2)
-        )
-      });
-    }
-
-    balanceReserved = true;
-    reference = crypto.randomUUID();
-
-    // Stream directly from StudySolutions.
-    const controller = new AbortController();
-
-    const timeout = setTimeout(
-      () => controller.abort(),
-      SUBMIT_TIMEOUT_MS
-    );
-
-    let providerResponse;
+    let reserved = false;
+    let upstreamAccepted = false;
 
     try {
-      providerResponse = await fetch(STUDYSOLUTIONS_URL, {
-        method: "POST",
-        headers: getHeaders(),
-        body: JSON.stringify({
-          model: "studysolutions",
-          text: inputText,
-          stream: true,
-          store: true,
-          user: firebaseUid,
-          tone: tone || "standard"
-        }),
-        signal: controller.signal
-      });
-    } catch (error) {
-      clearTimeout(timeout);
+      const account = await User.findOne({
+        firebaseUid
+      })
+        .select("humanizerBalanceCents")
+        .lean();
 
-      // A network failure has an uncertain provider outcome.
-      // Do not automatically refund an ambiguous submission.
-      console.error("StudySolutions connection error:", error);
+      if (!account) {
+        return res.status(404).json({
+          error: "User account not found"
+        });
+      }
 
-      return res.status(502).json({
-        error: "Unable to confirm the StudySolutions submission",
-        reference
-      });
-    }
+      const balanceBefore =
+        account.humanizerBalanceCents ?? 0;
 
-    if (!providerResponse.ok) {
-      clearTimeout(timeout);
+      // Atomically reserve the user's balance.
+      const updatedUser = await User.findOneAndUpdate(
+        {
+          firebaseUid,
+          humanizerBalanceCents: {
+            $gte: costCents
+          }
+        },
+        {
+          $inc: {
+            humanizerBalanceCents: -costCents
+          }
+        },
+        {
+          new: true
+        }
+      );
 
-      const raw = await providerResponse.text();
+      if (!updatedUser) {
+        return res.status(402).json({
+          error: "Insufficient Humanizer balance",
+          costCents,
+          costUsd: usd(costCents),
+          humanizerBalanceCents: balanceBefore,
+          humanizerBalanceUsd: usd(balanceBefore)
+        });
+      }
 
-      let providerError = {};
+      reserved = true;
+
+      let upstream;
 
       try {
-        providerError = JSON.parse(raw);
-      } catch {
-        providerError = { message: raw };
-      }
-
-      // Refund only a definitive client-side rejection.
-      const definitiveRejection =
-        providerResponse.status >= 400 &&
-        providerResponse.status < 500 &&
-        providerResponse.status !== 408 &&
-        providerResponse.status !== 409 &&
-        providerResponse.status !== 429;
-
-      if (definitiveRejection) {
-        await refundBalance(
-          firebaseUid,
-          reference,
-          costCents
+        upstream = await fetch(
+          `${STUDYSOLUTIONS_URL}/humanize`,
+          {
+            method: "POST",
+            headers: {
+              ...getStudySolutionsHeaders(),
+              Accept: "application/x-ndjson"
+            },
+            body: JSON.stringify({
+              text,
+              model: "studysolutions",
+              stream: true,
+              user: firebaseUid,
+              store: true
+            }),
+            signal: AbortSignal.timeout(120000)
+          }
+        );
+      } catch (networkError) {
+        // A network failure may happen after the provider
+        // has accepted the request. Avoid an unsafe refund.
+        console.error(
+          "[Humanizer] Ambiguous StudySolutions submission:",
+          networkError
         );
 
-        balanceReserved = false;
-        refundAttempted = true;
+        return res.status(504).json({
+          error: "The submission outcome is uncertain. Check History before retrying."
+        });
       }
 
-      return res.status(
-        providerResponse.status >= 400 &&
-        providerResponse.status < 500
-          ? providerResponse.status
-          : 502
-      ).json({
-        error:
-          providerError?.error?.message ||
-          providerError?.message ||
-          "StudySolutions request failed"
-      });
-    }
+      if (!upstream.ok) {
+        const providerError = await readJson(
+          upstream
+        ).catch(error => {
+          error.status = upstream.status;
 
-    if (!providerResponse.body) {
-      clearTimeout(timeout);
-
-      return res.status(502).json({
-        error: "StudySolutions returned an empty stream"
-      });
-    }
-
-    // Start the NDJSON response.
-    res.status(200);
-    res.setHeader(
-      "Content-Type",
-      "application/x-ndjson; charset=utf-8"
-    );
-    res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("X-Accel-Buffering", "no");
-
-    if (typeof res.flushHeaders === "function") {
-      res.flushHeaders();
-    }
-
-    const reader = providerResponse.body.getReader();
-    const decoder = new TextDecoder();
-
-    let buffer = "";
-    let completed = false;
-    let failed = false;
-
-    // Paragraphs may arrive out of order.
-    const paragraphs = [];
-
-    async function processEvent(event) {
-      if (!event || typeof event !== "object") {
-        return;
-      }
-
-      // First event: provider accepted the request.
-      if (event.type === "start") {
-        providerStarted = true;
-
-        const providerRequestId = event.id;
-
-        if (!providerRequestId) {
-          throw new Error(
-            "StudySolutions did not return a request ID"
-          );
-        }
-
-        savedJob = await HumanizeJob.create({
-          halusJobId: providerRequestId,
-          providerRequestId,
-          firebaseUid,
-          reference,
-          status: "processing",
-          wordCount,
-          wordsCharged:
-            event.usage?.words_charged ?? wordCount,
-          creditsCharged: 0,
-          costCents
+          return {
+            error: error.message,
+            status: upstream.status
+          };
         });
 
-        event.plagx = {
-          costCents,
-          costUsd: Number((costCents / 100).toFixed(2)),
-          balanceCents:
-            updatedUser.humanizerBalanceCents ?? 0
-        };
+        const status =
+          providerError.status ||
+          upstream.status;
 
-        sendEvent(res, event);
-        return;
-      }
+        const definitiveRejection =
+          status >= 400 &&
+          status < 500 &&
+          ![408, 409, 429].includes(status);
 
-      // Paragraph progress.
-      if (event.type === "progress") {
-        sendEvent(res, event);
-        return;
-      }
-
-      // Individual paragraph completed.
-      if (event.type === "paragraph") {
-        if (
-          Number.isInteger(event.index) &&
-          typeof event.text === "string"
-        ) {
-          paragraphs[event.index] = event.text;
-        }
-
-        sendEvent(res, event);
-        return;
-      }
-
-      // Provider completed the document.
-      if (event.type === "done") {
-        completed = true;
-
-        if (savedJob) {
-          savedJob.status = "completed";
-          savedJob.resultText =
-            typeof event.output === "string"
-              ? event.output
-              : paragraphs.filter(Boolean).join("\n\n");
-
-          savedJob.wordsCharged =
-            event.usage?.words_charged ??
-            savedJob.wordsCharged;
-
-          savedJob.outputWords =
-            event.usage?.output_words ??
-            countWords(savedJob.resultText || "");
-
-          await savedJob.save();
-        }
-
-        const latestUser = await User.findOne({
-          firebaseUid
-        })
-          .select("humanizerBalanceCents")
-          .lean();
-
-        event.plagx = {
-          costCents,
-          costUsd: Number((costCents / 100).toFixed(2)),
-          humanizerBalanceCents:
-            latestUser?.humanizerBalanceCents ?? 0,
-          humanizerBalanceUsd: Number(
-            ((latestUser?.humanizerBalanceCents ?? 0) / 100).toFixed(2)
-          )
-        };
-
-        sendEvent(res, event);
-        return;
-      }
-
-      // Provider explicitly reports a failed run.
-      // Its documentation says the provider-side words are refunded.
-      if (event.type === "error") {
-        failed = true;
-
-        if (savedJob) {
-          savedJob.status = "failed";
-          savedJob.errorMessage =
-            event.error?.message ||
-            event.message ||
-            "Humanization failed";
-
-          await savedJob.save();
-        }
-
-        if (balanceReserved && !refundAttempted) {
+        if (definitiveRejection) {
           await refundBalance(
             firebaseUid,
-            reference,
-            costCents
+            costCents,
+            "provider rejected request"
           );
 
-          balanceReserved = false;
-          refundAttempted = true;
+          reserved = false;
         }
 
-        sendEvent(res, event);
-        return;
+        return res.status(
+          status >= 400 && status < 600
+            ? status
+            : 502
+        ).json({
+          error:
+            providerError.error ||
+            providerError.message ||
+            "StudySolutions rejected the request"
+        });
       }
 
-      sendEvent(res, event);
-    }
+      upstreamAccepted = true;
 
-    try {
-      while (true) {
-        const { value, done } = await reader.read();
+      res.status(200);
 
-        if (done) {
-          break;
+      res.setHeader(
+        "Content-Type",
+        "application/x-ndjson; charset=utf-8"
+      );
+
+      res.setHeader(
+        "Cache-Control",
+        "no-cache, no-transform"
+      );
+
+      res.setHeader(
+        "X-Accel-Buffering",
+        "no"
+      );
+
+      res.setHeader(
+        "Transfer-Encoding",
+        "chunked"
+      );
+
+      const reader = upstream.body.getReader();
+      const decoder = new TextDecoder();
+
+      let buffer = "";
+      let providerErrorSeen = false;
+
+      const processLine = async line => {
+        if (!line.trim()) return;
+
+        try {
+          const event = JSON.parse(line);
+
+          if (event.type === "error") {
+            providerErrorSeen = true;
+          }
+        } catch {
+          // Preserve the original provider NDJSON.
         }
+      };
 
-        buffer += decoder.decode(value, {
-          stream: true
-        });
+      try {
+        while (true) {
+          const { value, done } =
+            await reader.read();
 
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
+          if (done) break;
 
-        for (const line of lines) {
-          const trimmed = line.trim();
+          const chunk = decoder.decode(
+            value,
+            { stream: true }
+          );
 
-          if (!trimmed) continue;
+          buffer += chunk;
 
-          let event;
+          const lines = buffer.split("\n");
 
-          try {
-            event = JSON.parse(trimmed);
-          } catch {
-            console.error(
-              "Invalid StudySolutions NDJSON event:",
-              trimmed
-            );
-            continue;
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            await processLine(line);
           }
 
-          await processEvent(event);
-        }
-      }
-
-      buffer += decoder.decode();
-
-      if (buffer.trim()) {
-        try {
-          await processEvent(JSON.parse(buffer.trim()));
-        } catch (error) {
-          console.error("Final stream event error:", error);
-        }
-      }
-
-      if (!completed && !failed) {
-        if (savedJob) {
-          savedJob.status = "processing";
-          await savedJob.save();
+          if (!res.destroyed) {
+            res.write(chunk);
+          }
         }
 
+        buffer += decoder.decode();
+
+        if (buffer.trim()) {
+          await processLine(buffer);
+        }
+
+        if (buffer && !res.destroyed) {
+          res.write(buffer);
+        }
+
+        if (providerErrorSeen) {
+          await refundBalance(
+            firebaseUid,
+            costCents,
+            "provider emitted stream error"
+          );
+
+          reserved = false;
+        }
+
+        if (!res.destroyed) {
+          res.end();
+        }
+      } catch (streamError) {
+        // The provider may have completed even if the
+        // client connection dropped. Check History.
         console.error(
-          "StudySolutions stream ended without done/error event:",
-          reference
+          "[Humanizer] Stream interrupted:",
+          streamError
         );
-      }
-    } finally {
-      clearTimeout(timeout);
-      reader.releaseLock();
 
-      if (!res.writableEnded && !res.destroyed) {
+        if (!res.destroyed) {
+          res.end();
+        }
+      }
+    } catch (error) {
+      console.error(
+        "[Humanizer] Request failed:",
+        {
+          message: error.message,
+          status: error.status,
+          reserved,
+          upstreamAccepted
+        }
+      );
+
+      if (!res.headersSent) {
+        if (
+          error.message === "SS_API_KEY is missing"
+        ) {
+          return res.status(500).json({
+            error: "Humanization service is not configured"
+          });
+        }
+
+        return res.status(502).json({
+          error: "Unable to complete the humanization request"
+        });
+      }
+
+      if (!res.destroyed) {
         res.end();
       }
     }
-  } catch (error) {
-    console.error("Humanizer route error:", {
-      message: error.message,
-      reference,
-      providerStarted,
-      balanceReserved
-    });
-
-    // Do not refund if the provider outcome is uncertain.
-    if (!res.headersSent) {
-      return res.status(500).json({
-        error: "Humanization request failed"
-      });
-    }
-
-    sendEvent(res, {
-      type: "error",
-      error: {
-        message: "Humanization request failed"
-      }
-    });
-
-    if (!res.writableEnded && !res.destroyed) {
-      res.end();
-    }
   }
-});
+);
 
-// ========================================
-// GET SAVED HUMANIZATION
-// GET /api/humanize/jobs/:id
-// ========================================
-
-router.get("/jobs/:id", requireLogin, async (req, res) => {
-  try {
-    const savedJob = await HumanizeJob.findOne({
-      firebaseUid: req.firebaseUser.uid,
-      $or: [
-        { providerRequestId: req.params.id },
-        { halusJobId: req.params.id }
-      ]
-    }).lean();
-
-    if (!savedJob) {
-      return res.status(404).json({
-        error: "Humanization not found"
-      });
-    }
-
-    const providerRequestId =
-      savedJob.providerRequestId ||
-      savedJob.halusJobId;
-
-    const response = await fetch(
-      `${STUDYSOLUTIONS_URL}/${encodeURIComponent(providerRequestId)}`,
-      {
-        method: "GET",
-        headers: getHeaders(),
-        signal: AbortSignal.timeout(STATUS_TIMEOUT_MS)
-      }
-    );
-
-    const raw = await response.text();
-
-    let data;
-
+// GET /api/humanize/history?limit=20&starting_after=req_...
+router.get(
+  "/history",
+  requireLogin,
+  async (req, res) => {
     try {
-      data = raw ? JSON.parse(raw) : {};
-    } catch {
-      return res.status(502).json({
-        error: "Invalid response from StudySolutions"
-      });
-    }
+      const limit = Math.min(
+        100,
+        Math.max(
+          1,
+          Number.parseInt(req.query.limit, 10) || 20
+        )
+      );
 
-    if (!response.ok) {
-      return res.status(response.status).json({
+      const params = new URLSearchParams({
+        user: req.firebaseUser.uid,
+        limit: String(limit)
+      });
+
+      if (
+        typeof req.query.starting_after === "string" &&
+        req.query.starting_after.trim()
+      ) {
+        params.set(
+          "starting_after",
+          req.query.starting_after.trim()
+        );
+      }
+
+      const response = await fetch(
+        `${STUDYSOLUTIONS_URL}/humanize?${params}`,
+        {
+          method: "GET",
+          headers: getStudySolutionsHeaders(),
+          signal: AbortSignal.timeout(20000)
+        }
+      );
+
+      const data = await readJson(response);
+
+      return res.json(data);
+    } catch (error) {
+      console.error(
+        "[Humanizer] History list failed:",
+        error
+      );
+
+      if (
+        error.message === "SS_API_KEY is missing"
+      ) {
+        return res.status(500).json({
+          error: "Humanization service is not configured"
+        });
+      }
+
+      return res.status(error.status || 502).json({
         error:
-          data?.error?.message ||
-          data?.message ||
-          "Unable to retrieve saved result"
+          error.message ||
+          "Unable to load Humanizer history"
       });
     }
-
-    return res.json({
-      jobId: providerRequestId,
-      status: savedJob.status,
-      text: data.output || savedJob.resultText,
-      originalOutput: data.original_output || null,
-      wordCount: savedJob.wordCount,
-      costCents: savedJob.costCents ?? 0,
-      costUsd: Number(
-        ((savedJob.costCents ?? 0) / 100).toFixed(2)
-      ),
-      wordsCharged: savedJob.wordsCharged,
-      outputWords: savedJob.outputWords
-    });
-  } catch (error) {
-    console.error("Humanization history error:", error);
-
-    return res.status(500).json({
-      error: "Unable to retrieve humanization"
-    });
   }
-});
+);
+
+// GET /api/humanize/history/:id
+router.get(
+  "/history/:id",
+  requireLogin,
+  async (req, res) => {
+    try {
+      const id = String(req.params.id || "");
+
+      if (!/^req_[a-zA-Z0-9_-]+$/.test(id)) {
+        return res.status(400).json({
+          error: "Invalid history ID"
+        });
+      }
+
+      const response = await fetch(
+        `${STUDYSOLUTIONS_URL}/humanize/${encodeURIComponent(id)}`,
+        {
+          method: "GET",
+          headers: getStudySolutionsHeaders(),
+          signal: AbortSignal.timeout(20000)
+        }
+      );
+
+      const data = await readJson(response);
+
+      // Verify ownership if the provider returns user.
+      if (
+        data.user &&
+        data.user !== req.firebaseUser.uid
+      ) {
+        return res.status(404).json({
+          error: "History item not found"
+        });
+      }
+
+      // If provider omits user, confirm the item
+      // exists in this authenticated user's history.
+      if (!data.user) {
+        const params = new URLSearchParams({
+          user: req.firebaseUser.uid,
+          limit: "100"
+        });
+
+        const listResponse = await fetch(
+          `${STUDYSOLUTIONS_URL}/humanize?${params}`,
+          {
+            headers: getStudySolutionsHeaders(),
+            signal: AbortSignal.timeout(20000)
+          }
+        );
+
+        const listData = await readJson(listResponse);
+
+        const items = Array.isArray(listData)
+          ? listData
+          : (
+              listData.results ||
+              listData.data ||
+              []
+            );
+
+        if (!items.some(item => item.id === id)) {
+          return res.status(404).json({
+            error: "History item not found"
+          });
+        }
+      }
+
+      return res.json(data);
+    } catch (error) {
+      console.error(
+        "[Humanizer] History item failed:",
+        error
+      );
+
+      if (
+        error.message === "SS_API_KEY is missing"
+      ) {
+        return res.status(500).json({
+          error: "Humanization service is not configured"
+        });
+      }
+
+      return res.status(error.status || 502).json({
+        error:
+          error.message ||
+          "Unable to open this history item"
+      });
+    }
+  }
+);
 
 export default router;
