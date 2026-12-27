@@ -32,7 +32,16 @@ const humanizeJobSchema = new mongoose.Schema(
       min: 0
     },
 
+    // Legacy field retained for existing job records.
     creditsCharged: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+
+    // New USD-based charge stored in cents.
+    // Example: $0.10 = 10 cents.
+    costCents: {
       type: Number,
       default: 0,
       min: 0
