@@ -1,25 +1,26 @@
 
+/* =========================================================
+   PLAGX HUMANIZER — STUDYSOLUTIONS STREAMING
+   Firebase 12.7.0
+   Pricing: $0.10 per 1,000 words
+========================================================= */
+
 let humanizeInProgress = false;
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
 const MIN_WORDS = 10;
-const MAX_WORDS = 5000;
-const POLL_INTERVAL_MS = 3000;
-const MAX_POLL_ATTEMPTS = 40;
+const MAX_WORDS = 25000;
 
-// $0.10 per 1,000 words = $0.01 per 100 words.
-const PRICE_CENTS_PER_100_WORDS = 1;
+/* =========================================================
+   HELPERS
+========================================================= */
 
 function countWords(text) {
-  const trimmed = String(text || "").trim();
-  return trimmed ? trimmed.split(/\s+/u).length : 0;
+  const value = String(text || "").trim();
+  return value ? value.split(/\s+/u).length : 0;
 }
 
 function calculateCostCents(words) {
-  return words > 0
-    ? Math.ceil(words / 100) * PRICE_CENTS_PER_100_WORDS
-    : 0;
+  return words > 0 ? Math.ceil(words / 100) : 0;
 }
 
 function formatUsd(cents) {
@@ -40,106 +41,140 @@ function showActionMessage(message) {
   if (element) element.textContent = message || "";
 }
 
+/* =========================================================
+   OUTPUT DISPLAY
+========================================================= */
+
 function setResultMessage(message) {
   const box = getElement("resultBox");
   if (!box) return;
 
   box.replaceChildren();
-  box.textContent = message;
+
+  const placeholder = document.createElement("div");
+  placeholder.className = "output-placeholder";
+
+  const p = document.createElement("p");
+  p.textContent = message;
+
+  placeholder.append(p);
+  box.append(placeholder);
 }
 
-function setHumanizeButtonState(disabled, text) {
-  const button = getElement("humanizeButton");
-  if (!button) return;
+function setOutputText(text) {
+  const box = getElement("resultBox");
+  if (!box) return;
 
-  button.disabled = disabled;
-  button.textContent = text;
-}
+  box.replaceChildren();
 
-function getDisplayedBalanceCents() {
-  const element = getElement("humanizerCredits");
-  if (!element) return null;
+  const output = document.createElement("div");
+  output.className = "humanized-text";
+  output.textContent = text;
 
-  const value = element.dataset.balanceCents;
+  box.append(output);
 
-  if (value === undefined || value === "") return null;
+  const count = countWords(text);
 
-  const cents = Number(value);
-  return Number.isFinite(cents) && cents >= 0 ? cents : null;
-}
+  const wordCount = getElement("outputWordCount");
 
-function updateHumanizeButton() {
-  const button = getElement("humanizeButton");
-  const input = getElement("inputText");
+  if (wordCount) {
+    wordCount.textContent = `${count.toLocaleString()} words`;
+  }
 
-  if (!button || !input || humanizeInProgress) return;
+  const actions = getElement("outputActions");
 
-  const balanceCents = getDisplayedBalanceCents();
-  const words = countWords(input.value);
-  const costCents = calculateCostCents(words);
-
-  if (balanceCents === null) {
-    setHumanizeButtonState(true, "Checking Balance...");
-  } else if (words < MIN_WORDS) {
-    setHumanizeButtonState(true, "Humanize Text");
-  } else if (words > MAX_WORDS) {
-    setHumanizeButtonState(true, "Maximum 5,000 Words");
-  } else if (balanceCents < costCents) {
-    setHumanizeButtonState(true, "Insufficient Balance");
-  } else {
-    setHumanizeButtonState(false, "Humanize Text");
+  if (actions) {
+    actions.style.display = "flex";
   }
 }
 
-// ================= FIREBASE AUTH =================
+function setButton(disabled, label) {
+  const button = getElement("humanizeButton");
+
+  if (!button) return;
+
+  button.disabled = disabled;
+  button.textContent = label;
+}
+
+/* =========================================================
+   BUTTON STATE & COST PREVIEW
+========================================================= */
+
+function updateHumanizeButton() {
+  if (humanizeInProgress) return;
+
+  const input = getElement("inputText");
+  const balanceEl = getElement("humanizerCredits");
+  const button = getElement("humanizeButton");
+
+  if (!input || !balanceEl || !button) return;
+
+  const words = countWords(input.value);
+  const balanceCents = Number(balanceEl.dataset.balanceCents);
+  const cost = calculateCostCents(words);
+
+  if (!Number.isFinite(balanceCents)) {
+    setButton(true, "Checking balance...");
+  } else if (words < MIN_WORDS) {
+    setButton(true, "✦ Humanize");
+  } else if (words > MAX_WORDS) {
+    setButton(true, "Maximum 25,000 words");
+  } else if (balanceCents < cost) {
+    setButton(true, "Insufficient balance");
+  } else {
+    setButton(false, "✦ Humanize");
+  }
+}
+
+/* =========================================================
+   FIREBASE AUTH
+========================================================= */
 
 function waitForFirebaseUser() {
   return new Promise((resolve, reject) => {
     const auth = window.auth;
 
     if (!auth) {
-      reject(new Error("Firebase Auth is not initialized."));
-      return;
+      return reject(
+        new Error("Firebase Auth is not initialized.")
+      );
     }
 
     if (auth.currentUser) {
-      resolve(auth.currentUser);
-      return;
+      return resolve(auth.currentUser);
     }
 
     let unsubscribe;
-    let settled = false;
-
-    const finish = (callback, value) => {
-      if (settled) return;
-      settled = true;
-      if (unsubscribe) unsubscribe();
-      callback(value);
-    };
 
     import("https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js")
       .then(({ onAuthStateChanged }) => {
         unsubscribe = onAuthStateChanged(
           auth,
-          user => finish(resolve, user),
-          error => finish(reject, error)
+          user => {
+            if (unsubscribe) unsubscribe();
+
+            if (user) {
+              resolve(user);
+            } else {
+              reject(new Error("Please log in."));
+            }
+          },
+          reject
         );
       })
-      .catch(error => finish(reject, error));
+      .catch(reject);
   });
 }
 
 async function getAuthToken() {
   const user = await waitForFirebaseUser();
-
-  if (!user) {
-    throw new Error("Please log in to use the Humanizer.");
-  }
-
   return user.getIdToken();
 }
 
-// ================= API REQUESTS =================
+/* =========================================================
+   API REQUEST
+========================================================= */
 
 async function apiFetch(url, options = {}) {
   const token = await getAuthToken();
@@ -153,393 +188,518 @@ async function apiFetch(url, options = {}) {
     credentials: "same-origin"
   });
 
-  let data;
-
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error(`Invalid server response (${response.status}).`);
-  }
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
     const error = new Error(
-      data.error || data.message || `Request failed (${response.status}).`
+      data.error ||
+      data.message ||
+      `Request failed (${response.status})`
     );
 
     error.status = response.status;
     error.data = data;
+
     throw error;
   }
 
   return data;
 }
 
-// ================= USD BALANCE =================
+/* =========================================================
+   LOAD USER HUMANIZER BALANCE
+========================================================= */
 
-function readBalanceCents(data) {
-  if (data.humanizerBalanceCents !== undefined) {
-    return Number(data.humanizerBalanceCents);
-  }
-
-  if (data.humanizerBalanceUsd !== undefined) {
-    return Math.round(Number(data.humanizerBalanceUsd) * 100);
-  }
-
-  return NaN;
-}
-
-async function loadHumanizerBalance() {
+async function loadHumanizerCredits() {
   const element = getElement("humanizerCredits");
 
   try {
-    const data = await apiFetch("/api/humanize/credits", {
-      method: "GET"
-    });
+    const data = await apiFetch("/api/humanize/credits");
 
-    const balanceCents = readBalanceCents(data);
+    const cents = Number(
+      data.humanizerBalanceCents ?? 0
+    );
 
-    if (!Number.isSafeInteger(balanceCents) || balanceCents < 0) {
-      throw new Error("Invalid Humanizer balance returned by server.");
+    if (!Number.isFinite(cents) || cents < 0) {
+      throw new Error("Invalid balance.");
     }
 
     if (element) {
-      element.dataset.balanceCents = String(balanceCents);
-      element.textContent = formatUsd(balanceCents);
+      element.dataset.balanceCents = String(cents);
+      element.textContent = formatUsd(cents);
     }
 
     updateCreditPreview();
-    return balanceCents;
+
+    return cents;
 
   } catch (error) {
-    console.error("[Humanizer] Balance loading failed:", error);
+    console.error(
+      "[Humanizer] Balance load failed:",
+      error
+    );
 
     if (element) {
       element.textContent = "Unavailable";
-      delete element.dataset.balanceCents;
     }
 
-    setHumanizeButtonState(true, "Balance Unavailable");
-    showMessage(error.message || "Unable to load Humanizer balance.");
+    showMessage(error.message);
+
+    setButton(true, "Balance unavailable");
 
     return null;
   }
 }
 
-// Keep the old function name available for existing HTML.
-async function loadHumanizerCredits() {
-  return loadHumanizerBalance();
-}
-
-// ================= WORD / COST PREVIEW =================
+/* =========================================================
+   LIVE WORD COUNT & PRICE PREVIEW
+========================================================= */
 
 function updateCreditPreview() {
   const input = getElement("inputText");
-  const wordElement = getElement("wordCount");
-  const costElement = getElement("creditsRequired");
 
   if (!input) return;
 
   const words = countWords(input.value);
-  const costCents = calculateCostCents(words);
-  const balanceCents = getDisplayedBalanceCents();
+  const cost = calculateCostCents(words);
 
-  if (wordElement) {
-    wordElement.textContent = words.toLocaleString();
+  const wordEl = getElement("wordCount");
+  const costEl = getElement("creditsRequired");
+
+  if (wordEl) {
+    wordEl.textContent = words.toLocaleString();
   }
 
-  if (costElement) {
-    costElement.textContent = words > MAX_WORDS
-      ? "Maximum exceeded"
-      : formatUsd(costCents);
+  if (costEl) {
+    costEl.textContent =
+      words > MAX_WORDS
+        ? "Maximum exceeded"
+        : formatUsd(cost);
+  }
+
+  if (!humanizeInProgress) {
+    if (!words) {
+      showMessage("");
+    } else if (words < MIN_WORDS) {
+      showMessage(
+        `Enter at least ${MIN_WORDS} words.`
+      );
+    } else if (words > MAX_WORDS) {
+      showMessage(
+        `Maximum ${MAX_WORDS.toLocaleString()} words per request.`
+      );
+    } else {
+      showMessage(
+        `${words.toLocaleString()} words · Estimated cost ${formatUsd(cost)}`
+      );
+    }
   }
 
   updateHumanizeButton();
+}
 
-  if (humanizeInProgress) return;
+/* =========================================================
+   UPDATE BALANCE FROM STREAM EVENTS
+========================================================= */
 
-  if (words === 0) {
-    showMessage("");
-  } else if (words < MIN_WORDS) {
-    showMessage(`Enter at least ${MIN_WORDS} words to continue.`);
-  } else if (words > MAX_WORDS) {
-    showMessage(`Maximum ${MAX_WORDS.toLocaleString()} words per request.`);
-  } else if (balanceCents !== null && balanceCents < costCents) {
-    showMessage(
-      `This text costs ${formatUsd(costCents)}, but your balance is ${formatUsd(balanceCents)}.`
-    );
-  } else {
-    showMessage(
-      `${words.toLocaleString()} words · Estimated cost: ${formatUsd(costCents)}`
-    );
+function updateBalanceFromEvent(event) {
+  const cents =
+    event?.plagx?.humanizerBalanceCents ??
+    event?.plagx?.balanceCents;
+
+  if (cents === undefined) return;
+
+  const element = getElement("humanizerCredits");
+
+  if (element) {
+    element.dataset.balanceCents = String(cents);
+    element.textContent = formatUsd(cents);
   }
 }
 
-// ================= RENDER OUTPUT =================
-
-function renderHumanizedOutput(text, wordCount, costCents) {
-  const resultBox = getElement("resultBox");
-  if (!resultBox) return;
-
-  resultBox.replaceChildren();
-
-  const heading = document.createElement("h3");
-  heading.className = "output-heading";
-  heading.textContent = "Humanized Output:";
-
-  const output = document.createElement("div");
-  output.className = "humanized-text";
-  output.style.whiteSpace = "pre-wrap";
-  output.style.overflowWrap = "anywhere";
-  output.textContent = text;
-
-  const usage = document.createElement("p");
-  usage.className = "output-usage";
-  usage.textContent =
-    `Words submitted: ${Number(wordCount).toLocaleString()} · Amount charged: ${formatUsd(costCents)}`;
-
-  resultBox.append(heading, output, usage);
-  showActionMessage("");
-
-  const actions = getElement("outputActions");
-  if (actions) actions.style.display = "flex";
-}
-
-// ================= HUMANIZE REQUEST =================
+/* =========================================================
+   MAIN HUMANIZE FUNCTION
+========================================================= */
 
 async function humanizeText() {
   if (humanizeInProgress) return;
 
   const input = getElement("inputText");
-  const toneSelect = getElement("toneSelect");
-  const button = getElement("humanizeButton");
+  const shell = getElement("humanizerShell");
+  const outputStatus = getElement("outputStatus");
 
-  if (!input || !toneSelect || !button) {
-    console.error("[Humanizer] Required UI elements are missing.");
-    showMessage("Humanizer page is missing required elements.");
-    return;
-  }
+  if (!input) return;
 
   const text = input.value.trim();
-  const tone = toneSelect.value;
-  const wordCount = countWords(text);
+  const words = countWords(text);
 
-  if (wordCount < MIN_WORDS) {
-    showMessage(`Please enter at least ${MIN_WORDS} words.`);
-    return;
+  if (words < MIN_WORDS) {
+    return showMessage(
+      `Please enter at least ${MIN_WORDS} words.`
+    );
   }
 
-  if (wordCount > MAX_WORDS) {
-    showMessage(`Maximum ${MAX_WORDS.toLocaleString()} words per request.`);
-    return;
+  if (words > MAX_WORDS) {
+    return showMessage(
+      `Maximum ${MAX_WORDS.toLocaleString()} words per request.`
+    );
   }
 
   humanizeInProgress = true;
-  button.disabled = true;
-  button.textContent = "Submitting...";
 
+  setButton(true, "Humanizing...");
+
+  showMessage("Connecting to StudySolutions...");
   showActionMessage("");
-  setResultMessage("Checking login and USD balance...");
+
+  // Show the second panel.
+  shell?.classList.add("is-processing");
+
+  if (outputStatus) {
+    outputStatus.textContent = "Connecting...";
+  }
+
+  setResultMessage(
+    "Your humanized text will appear here as paragraphs finish."
+  );
+
+  const paragraphs = [];
+
+  let completedOutput = "";
+  let requestStarted = false;
 
   try {
-    console.log("[Humanizer] Checking balance");
+    const token = await getAuthToken();
 
-    const balanceData = await apiFetch("/api/humanize/credits", {
-      method: "GET"
-    });
-
-    const balanceCents = readBalanceCents(balanceData);
-    const estimatedCostCents = calculateCostCents(wordCount);
-
-    if (!Number.isSafeInteger(balanceCents) || balanceCents < 0) {
-      throw new Error("The server returned an invalid USD balance.");
-    }
-
-    const balanceElement = getElement("humanizerCredits");
-
-    if (balanceElement) {
-      balanceElement.dataset.balanceCents = String(balanceCents);
-      balanceElement.textContent = formatUsd(balanceCents);
-    }
-
-    if (balanceCents < estimatedCostCents) {
-      showMessage(
-        `This request costs ${formatUsd(estimatedCostCents)}, but you have ${formatUsd(balanceCents)}.`
-      );
-
-      setResultMessage("Insufficient Humanizer balance.");
-      return;
-    }
-
-    setResultMessage(`Submitting ${wordCount.toLocaleString()} words...`);
-
-    console.log("[Humanizer] Sending POST /api/humanize");
-
-    const data = await apiFetch("/api/humanize", {
+    const response = await fetch("/api/humanize", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, tone })
+      credentials: "same-origin",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/x-ndjson"
+      },
+      body: JSON.stringify({
+        text,
+        stream: true
+      })
     });
 
-    if (data.jobId == null) {
-      throw new Error("The server did not return a job ID.");
-    }
-
-    const jobId = data.jobId;
-    const chargedCents = Number(
-      data.costCents ?? estimatedCostCents
-    );
-
-    showMessage(
-      `Job accepted. ${formatUsd(chargedCents)} charged.`
-    );
-
-    setResultMessage("Humanizing your text. Please wait...");
-
-    for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt++) {
-      await sleep(POLL_INTERVAL_MS);
-
-      const job = await apiFetch(
-        `/api/humanize/jobs/${encodeURIComponent(jobId)}`,
-        { method: "GET" }
+    if (!response.ok) {
+      const errorData = await response.json().catch(
+        () => ({})
       );
 
-      const status = String(job.status || "").toLowerCase();
+      throw new Error(
+        errorData.error ||
+        `Humanization failed (${response.status})`
+      );
+    }
 
-      if (["done", "completed", "succeeded", "success"].includes(status)) {
-        const outputText =
-          typeof job.text === "string" ? job.text :
-          typeof job.resultText === "string" ? job.resultText : "";
+    if (!response.body) {
+      throw new Error(
+        "Streaming is not supported by this connection."
+      );
+    }
 
-        if (!outputText) {
-          setResultMessage(
-            "The job completed, but no output text was returned."
-          );
-          return;
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    let buffer = "";
+
+    /* -----------------------------------------
+       PROCESS EACH NDJSON EVENT
+    ----------------------------------------- */
+
+    async function handleLine(line) {
+      const trimmed = line.trim();
+
+      if (!trimmed) return;
+
+      const event = JSON.parse(trimmed);
+
+      updateBalanceFromEvent(event);
+
+      // Request accepted.
+      if (event.type === "start") {
+        requestStarted = true;
+
+        if (outputStatus) {
+          outputStatus.textContent = "Humanizing...";
         }
 
-        const finalCostCents = Number(
-          job.costCents ??
-          data.costCents ??
-          estimatedCostCents
+        showMessage(
+          `Request accepted · Estimated cost ${formatUsd(
+            calculateCostCents(words)
+          )}`
         );
-
-        renderHumanizedOutput(
-          outputText,
-          job.wordCount ?? wordCount,
-          finalCostCents
-        );
-
-        showMessage("Humanization completed successfully.");
-
-        await loadHumanizerBalance();
-        return;
       }
 
-      if (["failed", "error", "cancelled", "canceled"].includes(status)) {
+      // Provider paragraph progress.
+      else if (event.type === "progress") {
+        if (outputStatus) {
+          outputStatus.textContent =
+            `Writing ${event.paragraphs} paragraphs...`;
+        }
+      }
+
+      // Live paragraph output.
+      else if (event.type === "paragraph") {
+        if (
+          Number.isInteger(event.index) &&
+          typeof event.text === "string"
+        ) {
+          paragraphs[event.index] = event.text;
+        }
+
+        const liveText = paragraphs
+          .filter(value => typeof value === "string")
+          .join("\n\n");
+
+        setOutputText(liveText);
+
+        if (outputStatus) {
+          outputStatus.textContent = "Writing...";
+        }
+      }
+
+      // Completed document.
+      else if (event.type === "done") {
+        completedOutput =
+          event.output ||
+          paragraphs
+            .filter(value => typeof value === "string")
+            .join("\n\n");
+
+        setOutputText(completedOutput);
+
+        if (outputStatus) {
+          outputStatus.textContent = "Completed";
+        }
+
+        showMessage(
+          `Completed · ${formatUsd(
+            calculateCostCents(words)
+          )} charged`
+        );
+      }
+
+      // Provider error.
+      else if (event.type === "error") {
         throw new Error(
-          job.error || job.errorMessage || "Humanization failed."
+          event.error?.message ||
+          event.message ||
+          "Humanization failed."
         );
       }
-
-      const percent = job.progress?.percent;
-
-      setResultMessage(
-        typeof percent === "number"
-          ? `Processing... ${percent}%`
-          : "Humanizing your text. Please wait..."
-      );
     }
 
-    setResultMessage(
-      "Processing is taking longer than expected. Check job status before submitting again."
-    );
+    /* -----------------------------------------
+       READ STREAM
+    ----------------------------------------- */
+
+    while (true) {
+      const { value, done } = await reader.read();
+
+      if (done) break;
+
+      buffer += decoder.decode(value, {
+        stream: true
+      });
+
+      const lines = buffer.split("\n");
+
+      buffer = lines.pop() || "";
+
+      for (const line of lines) {
+        await handleLine(line);
+      }
+    }
+
+    buffer += decoder.decode();
+
+    if (buffer.trim()) {
+      await handleLine(buffer);
+    }
+
+    if (!completedOutput) {
+      throw new Error(
+        requestStarted
+          ? "The stream ended before completion. Check History before retrying."
+          : "No completed result received. Check History before retrying."
+      );
+    }
 
   } catch (error) {
-    console.error("[Humanizer] Request failed:", error);
+    console.error(
+      "[Humanizer] Failed:",
+      error
+    );
 
-    setResultMessage(`Error: ${error.message}`);
-    showMessage(error.message || "An unexpected error occurred.");
+    if (outputStatus) {
+      outputStatus.textContent = "Error";
+    }
 
-    if (error.data) {
-      const serverBalance = readBalanceCents(error.data);
+    showMessage(error.message);
 
-      if (Number.isSafeInteger(serverBalance) && serverBalance >= 0) {
-        const element = getElement("humanizerCredits");
-
-        if (element) {
-          element.dataset.balanceCents = String(serverBalance);
-          element.textContent = formatUsd(serverBalance);
-        }
-      }
+    if (!completedOutput) {
+      setResultMessage(error.message);
     }
 
   } finally {
     humanizeInProgress = false;
 
-    const balanceCents = await loadHumanizerBalance();
+    await loadHumanizerCredits();
 
-    if (balanceCents === null) {
-      setHumanizeButtonState(true, "Balance Unavailable");
+    updateCreditPreview();
+
+    if (completedOutput) {
+      setButton(false, "✦ Humanize");
     } else {
-      updateCreditPreview();
+      setButton(
+        false,
+        "✦ Check History before retrying"
+      );
     }
   }
 }
 
-// ================= INITIALIZATION =================
+/* =========================================================
+   COPY OUTPUT
+========================================================= */
+
+function bindOutputActions() {
+  getElement("copyHumanizedBtn")?.addEventListener(
+    "click",
+    async () => {
+      const output = getElement("resultBox")
+        ?.querySelector(".humanized-text")
+        ?.textContent || "";
+
+      if (!output) return;
+
+      try {
+        await navigator.clipboard.writeText(output);
+
+        showActionMessage("Copied to clipboard.");
+
+      } catch {
+        showActionMessage(
+          "Copy failed. Please select and copy the text."
+        );
+      }
+    }
+  );
+
+  /* =======================================================
+     DOWNLOAD OUTPUT
+  ======================================================= */
+
+  getElement("downloadHumanizedBtn")?.addEventListener(
+    "click",
+    () => {
+      const output = getElement("resultBox")
+        ?.querySelector(".humanized-text")
+        ?.textContent || "";
+
+      if (!output) return;
+
+      const blob = new Blob(
+        [output],
+        { type: "text/plain;charset=utf-8" }
+      );
+
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+
+      a.href = url;
+      a.download = "plagx-humanized.txt";
+
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      URL.revokeObjectURL(url);
+    }
+  );
+
+  /* =======================================================
+     CLEAR INPUT
+  ======================================================= */
+
+  getElement("clearTextButton")?.addEventListener(
+    "click",
+    () => {
+      const input = getElement("inputText");
+
+      if (input) {
+        input.value = "";
+      }
+
+      getElement("resultBox")?.replaceChildren();
+
+      const actions = getElement("outputActions");
+
+      if (actions) {
+        actions.style.display = "none";
+      }
+
+      getElement("humanizerShell")
+        ?.classList.remove("is-processing");
+
+      if (getElement("outputStatus")) {
+        getElement("outputStatus").textContent =
+          "Waiting for input";
+      }
+
+      if (getElement("outputWordCount")) {
+        getElement("outputWordCount").textContent =
+          "0 words";
+      }
+
+      showActionMessage("");
+
+      updateCreditPreview();
+    }
+  );
+}
+
+/* =========================================================
+   GLOBAL FUNCTIONS
+========================================================= */
 
 window.humanizeText = humanizeText;
-window.loadHumanizerBalance = loadHumanizerBalance;
 window.loadHumanizerCredits = loadHumanizerCredits;
 window.updateCreditPreview = updateCreditPreview;
 window.updateHumanizeButton = updateHumanizeButton;
-window.getHumanizerWordCount = countWords;
-window.getHumanizerCostCents = calculateCostCents;
 
-// Compatibility alias for existing scripts.
+window.getHumanizerWordCount = countWords;
 window.getHumanizerCreditCost = calculateCostCents;
+
+/* =========================================================
+   INITIALIZATION
+========================================================= */
 
 function initializeHumanizerUI() {
   const input = getElement("inputText");
   const button = getElement("humanizeButton");
-  const refreshButton = getElement("refreshCreditsButton");
 
-  if (input && !input.dataset.humanizerInputBound) {
-    input.dataset.humanizerInputBound = "true";
-    input.addEventListener("input", updateCreditPreview);
-  }
+  input?.addEventListener(
+    "input",
+    updateCreditPreview
+  );
 
-  if (button && !button.dataset.humanizerClickBound) {
-    button.dataset.humanizerClickBound = "true";
+  button?.addEventListener(
+    "click",
+    humanizeText
+  );
 
-    button.addEventListener("click", async () => {
-      console.log("[Humanizer] Button clicked");
-
-      try {
-        await humanizeText();
-      } catch (error) {
-        console.error("[Humanizer] Click handler failed:", error);
-        showMessage(error.message || "Humanization failed.");
-      }
-    });
-  }
-
-  if (refreshButton && !refreshButton.dataset.humanizerRefreshBound) {
-    refreshButton.dataset.humanizerRefreshBound = "true";
-
-    refreshButton.addEventListener("click", async () => {
-      refreshButton.disabled = true;
-
-      try {
-        await loadHumanizerBalance();
-      } finally {
-        refreshButton.disabled = false;
-      }
-    });
-  }
+  bindOutputActions();
 
   updateCreditPreview();
-  loadHumanizerBalance();
+
+  loadHumanizerCredits();
 }
 
 if (document.readyState === "loading") {
