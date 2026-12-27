@@ -6,6 +6,7 @@ import ProcessedPayment from "../models/ProcessedPayment.js";
 const router = express.Router();
 
 const HUMANIZER_PRODUCT_TITLE = "Humanizing Services";
+const HUMANIZER_PRICE_PER_CREDIT = 2; // $2 per credit
 
 const PLAGIARISM_PACKAGES = {
   "individual-check": 1,
@@ -148,11 +149,21 @@ router.post("/sell", async (req, res) => {
       });
     }
 
+    // Humanizer credits convert to USD.
+    const amountAdded =
+      creditType === "humanizer"
+        ? credits * HUMANIZER_PRICE_PER_CREDIT
+        : credits;
+
     console.log("Payment ID:", paymentKey);
     console.log("Customer:", email);
     console.log("Product:", productTitle);
     console.log("Credit type:", creditType);
     console.log("Credits:", credits);
+
+    if (creditType === "humanizer") {
+      console.log("Amount added: $" + amountAdded.toFixed(2));
+    }
 
     // ================= FIND USER =================
 
@@ -252,7 +263,7 @@ router.post("/sell", async (req, res) => {
 
     const balanceField =
       creditType === "humanizer"
-        ? "humanizerCredits"
+        ? "humanizerBalance"
         : "credits";
 
     const balanceBeforePurchase = Number(
@@ -279,11 +290,16 @@ router.post("/sell", async (req, res) => {
       );
     }
 
-    // ================= GRANT CREDITS =================
+    // ================= GRANT BALANCE =================
+
+    const balanceToAdd =
+      creditType === "humanizer"
+        ? amountAdded
+        : credits;
 
     const update = {
       $inc: {
-        [balanceField]: credits
+        [balanceField]: balanceToAdd
       }
     };
 
@@ -329,18 +345,32 @@ router.post("/sell", async (req, res) => {
 
     processingClaimed = false;
 
-    const newBalance = updatedUser[balanceField];
+    const newBalance = Number(updatedUser[balanceField]);
 
     console.log("Purchase successful:", paymentKey);
-    console.log("Balance before purchase:", balanceBeforePurchase);
-    console.log("Credits added:", credits);
-    console.log("New balance:", newBalance);
+    console.log(
+      "Balance before purchase:",
+      creditType === "humanizer"
+        ? "$" + balanceBeforePurchase.toFixed(2)
+        : balanceBeforePurchase
+    );
+
+    if (creditType === "humanizer") {
+      console.log("Credits added:", credits);
+      console.log("Amount added: $" + amountAdded.toFixed(2));
+      console.log("New balance: $" + newBalance.toFixed(2));
+    } else {
+      console.log("Credits added:", credits);
+      console.log("New balance:", newBalance);
+    }
 
     return res.status(200).json({
       success: true,
       message: "Purchase processed successfully",
       creditType,
       creditsAdded: credits,
+      amountAdded:
+        creditType === "humanizer" ? amountAdded : null,
       balanceBeforePurchase,
       newBalance
     });
