@@ -41,15 +41,6 @@
               <h1 id="inputHeading">INPUT CONTENT</h1>
             </div>
             <div class="toolbar">
-              <div class="model-control">
-                <label for="toneSelect">✧ Model / Style</label>
-                <select id="toneSelect" name="tone" aria-label="Writing style">
-                  <option value="Standard">Standard</option>
-                  <option value="Casual">Casual</option>
-                  <option value="Professional" selected>Professional</option>
-                  <option value="Academic">Academic</option>
-                </select>
-              </div>
               <button type="button" class="toolbar-chip" id="historyButton" disabled title="History will be available soon">◷ History</button>
               <span class="ai-chip" id="aiIndicator">AI —</span>
             </div>
@@ -58,14 +49,14 @@
           <div class="upload-row">
             <label for="fileInput" class="upload-button">＋ Upload file</label>
             <input type="file" id="fileInput" accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-            <span id="selectedFileName">TXT, DOCX or PDF · Up to 5,000 words</span>
+            <span id="selectedFileName">TXT, DOCX or PDF · Up to 25,000 words</span>
           </div>
 
           <textarea id="inputText" placeholder="Paste your AI-generated content here..." aria-label="Text to humanize" spellcheck="true"></textarea>
 
           <div class="input-footer">
             <div class="usage-meta">
-              <span><strong id="wordCount">0</strong>/5,000 words</span>
+              <span><strong id="wordCount">0</strong>/25,000 words</span>
               <span>Estimated cost: <strong id="creditsRequired">$0.00</strong></span>
             </div>
             <button type="button" id="clearTextButton" class="clear-button">× Clear</button>
@@ -236,7 +227,7 @@
 
         wordElement.textContent = words.toLocaleString();
 
-        creditsElement.textContent = words > 5000
+        creditsElement.textContent = words > 25000
           ? "Maximum exceeded"
           : `$${(costCents / 100).toFixed(2)}`;
 
