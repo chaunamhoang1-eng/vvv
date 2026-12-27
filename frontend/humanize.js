@@ -88,16 +88,17 @@ function updateHumanizeButton() {
   if (!input || !balanceEl || !button) return;
 
   const words = countWords(input.value);
-  const balanceCents = Number(balanceEl.dataset.balanceCents);
-  const cost = calculateCostCents(words);
+  const balanceUsd = Number(balanceEl.dataset.balanceUsd);
+  const costCents = calculateCostCents(words);
+  const costUsd = costCents / 100;
 
-  if (!Number.isFinite(balanceCents)) {
+  if (!Number.isFinite(balanceUsd)) {
     setButton(true, "Checking balance...");
   } else if (words < MIN_WORDS) {
     setButton(true, "✦ Humanize");
   } else if (words > MAX_WORDS) {
     setButton(true, "Maximum 25,000 words");
-  } else if (balanceCents < cost) {
+  } else if (balanceUsd + 0.000001 < costUsd) {
     setButton(true, "Insufficient balance");
   } else {
     setButton(false, "✦ Humanize");
@@ -177,20 +178,20 @@ async function loadHumanizerCredits() {
   try {
     const data = await apiFetch("/api/humanize/credits");
 
-    const cents = Number(data.humanizerBalanceCents ?? 0);
+    const balanceUsd = Number(data.humanizerBalance ?? 0);
 
-    if (!Number.isFinite(cents) || cents < 0) {
+    if (!Number.isFinite(balanceUsd) || balanceUsd < 0) {
       throw new Error("Invalid balance.");
     }
 
     if (element) {
-      element.dataset.balanceCents = String(cents);
-      element.textContent = formatUsd(cents);
+      element.dataset.balanceUsd = balanceUsd.toFixed(2);
+      element.textContent = formatUsd(balanceUsd * 100);
     }
 
     updateCreditPreview();
 
-    return cents;
+    return balanceUsd;
   } catch (error) {
     console.error("[Humanizer] Balance load failed:", error);
 
@@ -246,17 +247,18 @@ function updateCreditPreview() {
 }
 
 function updateBalanceFromEvent(event) {
-  const cents =
-    event?.plagx?.humanizerBalanceCents ??
-    event?.plagx?.balanceCents;
+  // The current backend streams provider events unchanged. If a future
+  // backend event includes a dollar balance, accept that field only.
+  const balanceUsd = event?.plagx?.humanizerBalance;
+  if (balanceUsd === undefined) return;
 
-  if (cents === undefined) return;
+  const value = Number(balanceUsd);
+  if (!Number.isFinite(value) || value < 0) return;
 
   const element = getElement("humanizerCredits");
-
   if (element) {
-    element.dataset.balanceCents = String(cents);
-    element.textContent = formatUsd(cents);
+    element.dataset.balanceUsd = value.toFixed(2);
+    element.textContent = formatUsd(value * 100);
   }
 }
 
