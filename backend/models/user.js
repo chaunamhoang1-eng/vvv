@@ -78,11 +78,11 @@ const userSchema = new mongoose.Schema(
     },
 
     // NEW: Separate Humanizer credits
-    humanizerCredits: {
-      type: Number,
-      default: 0,
-      min: 0
-    },
+   humanizerBalance: {
+  type: Number,
+  default: 0,
+  min: 0
+},
 
     /* ================= REFERRAL LOGIC ================= */
 
