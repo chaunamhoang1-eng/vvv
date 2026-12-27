@@ -50,17 +50,12 @@ function countWords(value) {
 
 // ================= PRICING =================
 
-// $0.10 per 1,000 words.
-// Round up to the next 1,000-word billing unit.
+// $0.01 per 100 words.
+// Round up to the next 100-word billing unit.
 function calculateCost(words) {
-  if (!words || words <= 0) return 0;
-
-  return Number(
-    (
-      Math.ceil(words / 1000) *
-      PRICE_PER_1000_WORDS
-    ).toFixed(2)
-  );
+  return words > 0
+    ? Number((Math.ceil(words / 100) / 100).toFixed(2))
+    : 0;
 }
 
 // Available words based on $0.10 per 1,000 words.
