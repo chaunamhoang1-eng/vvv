@@ -719,166 +719,94 @@ function renderActivity() {
 // =========================================
 
 async function loadUsage() {
+  // -------- TURNITIN --------
   try {
     const response = await authFetch("/api/user/status");
 
     if (!response.ok) {
-      throw new Error(
-        `Usage request failed (${response.status})`
-      );
+      throw new Error(`Usage request failed (${response.status})`);
     }
 
     const data = await response.json();
-
-    // -------- TURNITIN --------
-
     const turnitin = data.turnitin || {};
 
     const remainingCredits = Number(
       turnitin.remaining ?? data.credits ?? 0
     );
-
     const usedCredits = Number(turnitin.used ?? 0);
-
-    const purchasedCredits = Number(
-      turnitin.purchased ?? 0
-    );
-
+    const purchasedCredits = Number(turnitin.purchased ?? 0);
     const usedPercentage =
       turnitin.usedPercentage ?? turnitin.percentage;
 
-    setText(
-      "creditCount",
-      formatNumber(remainingCredits)
-    );
+    setText("creditCount", formatNumber(remainingCredits));
 
     if (purchasedCredits <= 0) {
       setText("creditRing", "0%");
-
-      setText(
-        "turnitinUsageText",
-        "Purchase credits to track usage"
-      );
-
-      updateRing(
-        "turnitinRing",
-        0,
-        TURNITIN_COLOR
-      );
-
+      setText("turnitinUsageText", "Purchase credits to track usage");
+      updateRing("turnitinRing", 0, TURNITIN_COLOR);
     } else {
       const percentage = Number.isFinite(Number(usedPercentage))
         ? Math.max(0, Math.min(100, Number(usedPercentage)))
         : 0;
 
-      setText(
-        "creditRing",
-        formatPercentage(percentage)
-      );
-
+      setText("creditRing", formatPercentage(percentage));
       setText(
         "turnitinUsageText",
         `${formatNumber(usedCredits)} used of ${formatNumber(purchasedCredits)} credits`
       );
-
-      updateRing(
-        "turnitinRing",
-        percentage,
-        TURNITIN_COLOR
-      );
+      updateRing("turnitinRing", percentage, TURNITIN_COLOR);
     }
-
-    // -------- HUMANIZER --------
-
-    const humanizer = data.humanizer || {};
-
-    const remainingWords = Number(
-      humanizer.remainingWords ?? 0
-    );
-
-    const usedWords = Number(
-      humanizer.usedWords ?? 0
-    );
-
-    const purchasedWords = Number(
-      humanizer.purchasedWords ?? 0
-    );
-
-    const remainingPercentage =
-      humanizer.remainingPercentage ??
-      humanizer.percentage;
-
-    setText(
-      "humanizerWordsRemaining",
-      formatNumber(remainingWords)
-    );
-
-    if (purchasedWords <= 0) {
-      setText("humanizerPercentage", "0%");
-
-      setText(
-        "humanizerUsageText",
-        "Purchase a package to track usage"
-      );
-
-      updateRing(
-        "humanizerRing",
-        0,
-        HUMANIZER_COLOR
-      );
-
-    } else {
-      const percentage = Number.isFinite(Number(remainingPercentage))
-        ? Math.max(0, Math.min(100, Number(remainingPercentage)))
-        : 0;
-
-      setText(
-        "humanizerPercentage",
-        formatPercentage(percentage)
-      );
-
-      setText(
-        "humanizerUsageText",
-        `${formatNumber(usedWords)} used of ${formatNumber(purchasedWords)} words`
-      );
-
-      updateRing(
-        "humanizerRing",
-        percentage,
-        HUMANIZER_COLOR
-      );
-    }
-
   } catch (error) {
-    console.warn("Could not load usage:", error);
-
+    console.warn("Could not load Turnitin usage:", error);
     setText("creditCount", "0");
     setText("creditRing", "0%");
+    setText("turnitinUsageText", "Usage unavailable");
+    updateRing("turnitinRing", 0, TURNITIN_COLOR);
+  }
 
-    setText("humanizerWordsRemaining", "0");
-    setText("humanizerPercentage", "0%");
+  // -------- HUMANIZER USD WALLET --------
+  // This endpoint is independent of /api/user/status. A wallet error
+  // must not affect Turnitin credits or the rest of the dashboard.
+  try {
+    const response = await authFetch("/api/humanize/credits");
 
-    setText(
-      "turnitinUsageText",
-      "Usage unavailable"
+    if (!response.ok) {
+      throw new Error(`Humanizer balance request failed (${response.status})`);
+    }
+
+    const data = await response.json();
+    const balanceUsd = Number(data.humanizerBalance ?? 0);
+    const availableWords = Number(
+      data.availableWords ?? Math.floor(balanceUsd * 10000)
     );
 
+    if (
+      !Number.isFinite(balanceUsd) || balanceUsd < 0 ||
+      !Number.isFinite(availableWords) || availableWords < 0
+    ) {
+      throw new Error("Invalid Humanizer wallet response");
+    }
+
+    setText("humanizerWordsRemaining", formatNumber(availableWords));
+
+    // No historical used/purchased counters are returned by this wallet
+    // endpoint, so do not invent usage statistics. The ring represents
+    // whether the wallet currently has funds available.
+    const hasBalance = balanceUsd > 0;
+    setText("humanizerPercentage", hasBalance ? "100%" : "0%");
     setText(
       "humanizerUsageText",
-      "Usage unavailable"
+      hasBalance
+        ? `$${balanceUsd.toFixed(2)} wallet balance · approximately ${formatNumber(availableWords)} words available`
+        : "Add funds to your Humanizer wallet"
     );
-
-    updateRing(
-      "turnitinRing",
-      0,
-      TURNITIN_COLOR
-    );
-
-    updateRing(
-      "humanizerRing",
-      0,
-      HUMANIZER_COLOR
-    );
+    updateRing("humanizerRing", hasBalance ? 100 : 0, HUMANIZER_COLOR);
+  } catch (error) {
+    console.warn("Could not load Humanizer wallet:", error);
+    setText("humanizerWordsRemaining", "—");
+    setText("humanizerPercentage", "—");
+    setText("humanizerUsageText", "Balance unavailable");
+    updateRing("humanizerRing", 0, HUMANIZER_COLOR);
   }
 }
 
