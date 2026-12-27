@@ -1,3 +1,4 @@
+
 import {
   initializeApp,
   getApps
@@ -126,7 +127,6 @@ const SUPPORTED_LANGUAGES = {
 };
 
 let currentLanguage = "en";
-
 let translationCache = {};
 
 try {
@@ -182,7 +182,6 @@ async function translateText(text, targetLanguage) {
     return translationCache[cacheKey];
   }
 
-  // API accepts a maximum of 450 UTF-8 bytes.
   const encoder = new TextEncoder();
 
   if (encoder.encode(text).length > 450) {
@@ -256,7 +255,6 @@ async function translateDashboard(language) {
     }
   }
 
-  // Limit concurrent API requests.
   const batchSize = 4;
 
   for (let i = 0; i < nodes.length; i += batchSize) {
@@ -300,7 +298,6 @@ function setupLanguageSelector() {
 
   selector.value = savedLanguage;
 
-  // Prevent duplicate listeners.
   if (selector.dataset.translationInitialized === "true") {
     return;
   }
@@ -339,7 +336,6 @@ function setupCustomLanguageMenu() {
     return;
   }
 
-  // Prevent duplicate event listeners.
   if (picker.dataset.initialized === "true") {
     return;
   }
@@ -395,7 +391,6 @@ function setupCustomLanguageMenu() {
     trigger.setAttribute("aria-expanded", "false");
   }
 
-  // OPEN / CLOSE LANGUAGE MENU
   trigger.addEventListener("click", event => {
     event.preventDefault();
     event.stopPropagation();
@@ -407,7 +402,6 @@ function setupCustomLanguageMenu() {
     }
   });
 
-  // LANGUAGE SELECTION
   menu.querySelectorAll("button[data-lang]").forEach(button => {
     button.addEventListener("click", event => {
       event.preventDefault();
@@ -415,37 +409,31 @@ function setupCustomLanguageMenu() {
 
       const language = button.dataset.lang;
 
-      if (!SUPPORTED_LANGUAGES[language]) {
-        return;
-      }
+      if (!SUPPORTED_LANGUAGES[language]) return;
 
       selector.value = language;
 
       updateMenu(language);
       closeMenu();
 
-      // Trigger existing translation system.
       selector.dispatchEvent(
         new Event("change", { bubbles: true })
       );
     });
   });
 
-  // CLOSE WHEN CLICKING OUTSIDE
   document.addEventListener("click", event => {
     if (!picker.contains(event.target)) {
       closeMenu();
     }
   });
 
-  // CLOSE WITH ESCAPE
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       closeMenu();
     }
   });
 
-  // RESTORE SAVED LANGUAGE
   const savedLanguage =
     localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en";
 
@@ -462,7 +450,6 @@ function setupCustomLanguageMenu() {
 function setProfile(user) {
   const email = user.email || "No email available";
 
-  // Avatar uses the first letter of the email.
   const firstLetter = user.email
     ? user.email.trim().charAt(0).toUpperCase()
     : "U";
@@ -471,7 +458,6 @@ function setProfile(user) {
   setText("dropdownAvatar", firstLetter);
   setText("profileEmail", email);
 
-  // Use Firebase display name when available.
   const displayName = user.displayName
     ? user.displayName.trim()
     : email !== "No email available"
@@ -480,7 +466,6 @@ function setProfile(user) {
 
   setText("profileName", displayName);
 
-  // Welcome message.
   const firstName = user.displayName
     ? user.displayName.trim().split(/\s+/)[0]
     : "";
@@ -525,15 +510,12 @@ function setupProfileDropdown() {
     return;
   }
 
-  // Remove hidden attribute.
-  // Visibility is controlled by CSS .open class.
   dropdown.hidden = false;
 
   wrapper.classList.remove("open");
 
   trigger.setAttribute("aria-expanded", "false");
 
-  // OPEN / CLOSE MENU
   trigger.addEventListener("click", event => {
     event.preventDefault();
     event.stopPropagation();
@@ -546,26 +528,22 @@ function setupProfileDropdown() {
     );
   });
 
-  // Prevent clicks inside dropdown from closing it.
   dropdown.addEventListener("click", event => {
     event.stopPropagation();
   });
 
-  // CLOSE WHEN CLICKING OUTSIDE
   document.addEventListener("click", event => {
     if (!wrapper.contains(event.target)) {
       closeProfileDropdown();
     }
   });
 
-  // CLOSE WITH ESCAPE KEY
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       closeProfileDropdown();
     }
   });
 
-  // SIGN OUT
   if (logoutButton) {
     logoutButton.addEventListener("click", async event => {
       event.preventDefault();
@@ -621,8 +599,8 @@ function updateRing(elementId, percentage, color) {
 
 function getActivityDate(item) {
   return (
-    item?.createdAt ||
     item?.created_at ||
+    item?.createdAt ||
     item?.completedAt ||
     item?.completed_at ||
     item?.timestamp ||
@@ -633,6 +611,8 @@ function getActivityDate(item) {
 
 function getHumanizerWordCount(item) {
   const candidates = [
+    item?.usage?.input_words,
+    item?.usage?.inputWords,
     item?.wordCount,
     item?.word_count,
     item?.words,
@@ -643,6 +623,10 @@ function getHumanizerWordCount(item) {
   ];
 
   for (const value of candidates) {
+    if (value === undefined || value === null || value === "") {
+      continue;
+    }
+
     const number = Number(value);
 
     if (Number.isFinite(number) && number >= 0) {
@@ -650,12 +634,12 @@ function getHumanizerWordCount(item) {
     }
   }
 
-  // Fall back to counting words in stored input text, if available.
   const sourceText =
     item?.inputText ||
     item?.input_text ||
     item?.originalText ||
     item?.original_text ||
+    item?.input ||
     item?.text ||
     "";
 
@@ -677,6 +661,10 @@ function showEmpty(title, message) {
     </div>
   `;
 }
+
+// =========================================
+// RENDER TURNITIN ACTIVITY
+// =========================================
 
 function renderTurnitinActivity(report) {
   const row = document.createElement("a");
@@ -721,6 +709,10 @@ function renderTurnitinActivity(report) {
   return row;
 }
 
+// =========================================
+// RENDER HUMANIZER ACTIVITY
+// =========================================
+
 function renderHumanizerActivity(item) {
   const row = document.createElement("a");
 
@@ -753,6 +745,10 @@ function renderHumanizerActivity(item) {
 
   return row;
 }
+
+// =========================================
+// RENDER COMBINED ACTIVITY
+// =========================================
 
 function renderActivity() {
   const list = $("activityList");
@@ -793,15 +789,9 @@ function renderActivity() {
     ];
   }
 
-  // Sort both activity types by newest date.
   items.sort((a, b) => {
-    const aTime = a.date
-      ? new Date(a.date).getTime()
-      : 0;
-
-    const bTime = b.date
-      ? new Date(b.date).getTime()
-      : 0;
+    const aTime = a.date ? new Date(a.date).getTime() : 0;
+    const bTime = b.date ? new Date(b.date).getTime() : 0;
 
     return bTime - aTime;
   });
@@ -810,10 +800,7 @@ function renderActivity() {
     const isHumanizer = activeFilter === "humanizer";
 
     showEmpty(
-      isHumanizer
-        ? "Humanizer activity"
-        : "No activity yet",
-
+      isHumanizer ? "Humanizer activity" : "No activity yet",
       isHumanizer
         ? "Your completed Humanizer requests will appear here."
         : "Your recent Turnitin and Humanizer activity will appear here."
@@ -850,12 +837,16 @@ function renderActivity() {
 // =========================================
 
 async function loadUsage() {
+
   // -------- TURNITIN --------
+
   try {
     const response = await authFetch("/api/user/status");
 
     if (!response.ok) {
-      throw new Error(`Usage request failed (${response.status})`);
+      throw new Error(
+        `Usage request failed (${response.status})`
+      );
     }
 
     const data = await response.json();
@@ -873,42 +864,66 @@ async function loadUsage() {
     const usedPercentage =
       turnitin.usedPercentage ?? turnitin.percentage;
 
-    setText("creditCount", formatNumber(remainingCredits));
+    setText(
+      "creditCount",
+      formatNumber(remainingCredits)
+    );
 
     if (purchasedCredits <= 0) {
       setText("creditRing", "0%");
-      setText("turnitinUsageText", "Purchase credits to track usage");
 
-      updateRing("turnitinRing", 0, TURNITIN_COLOR);
+      setText(
+        "turnitinUsageText",
+        "Purchase credits to track usage"
+      );
+
+      updateRing(
+        "turnitinRing",
+        0,
+        TURNITIN_COLOR
+      );
 
     } else {
       const percentage = Number.isFinite(Number(usedPercentage))
         ? Math.max(0, Math.min(100, Number(usedPercentage)))
         : 0;
 
-      setText("creditRing", formatPercentage(percentage));
+      setText(
+        "creditRing",
+        formatPercentage(percentage)
+      );
 
       setText(
         "turnitinUsageText",
         `${formatNumber(usedCredits)} used of ${formatNumber(purchasedCredits)} credits`
       );
 
-      updateRing("turnitinRing", percentage, TURNITIN_COLOR);
+      updateRing(
+        "turnitinRing",
+        percentage,
+        TURNITIN_COLOR
+      );
     }
 
   } catch (error) {
-    console.warn("Could not load Turnitin usage:", error);
+    console.warn(
+      "Could not load Turnitin usage:",
+      error
+    );
 
     setText("creditCount", "0");
     setText("creditRing", "0%");
     setText("turnitinUsageText", "Usage unavailable");
 
-    updateRing("turnitinRing", 0, TURNITIN_COLOR);
+    updateRing(
+      "turnitinRing",
+      0,
+      TURNITIN_COLOR
+    );
   }
 
   // -------- HUMANIZER USD WALLET --------
-  // This endpoint is independent of /api/user/status.
-  // A wallet error must not affect Turnitin credits.
+
   try {
     const response = await authFetch("/api/humanize/credits");
 
@@ -920,15 +935,19 @@ async function loadUsage() {
 
     const data = await response.json();
 
-    const balanceUsd = Number(data.humanizerBalance ?? 0);
+    const balanceUsd = Number(
+      data.humanizerBalance ?? 0
+    );
 
     const availableWords = Number(
       data.availableWords ?? Math.floor(balanceUsd * 10000)
     );
 
     if (
-      !Number.isFinite(balanceUsd) || balanceUsd < 0 ||
-      !Number.isFinite(availableWords) || availableWords < 0
+      !Number.isFinite(balanceUsd) ||
+      balanceUsd < 0 ||
+      !Number.isFinite(availableWords) ||
+      availableWords < 0
     ) {
       throw new Error("Invalid Humanizer wallet response");
     }
@@ -938,7 +957,6 @@ async function loadUsage() {
       formatNumber(availableWords)
     );
 
-    // The ring represents whether wallet funds are available.
     const hasBalance = balanceUsd > 0;
 
     setText(
@@ -960,13 +978,20 @@ async function loadUsage() {
     );
 
   } catch (error) {
-    console.warn("Could not load Humanizer wallet:", error);
+    console.warn(
+      "Could not load Humanizer wallet:",
+      error
+    );
 
     setText("humanizerWordsRemaining", "—");
     setText("humanizerPercentage", "—");
     setText("humanizerUsageText", "Balance unavailable");
 
-    updateRing("humanizerRing", 0, HUMANIZER_COLOR);
+    updateRing(
+      "humanizerRing",
+      0,
+      HUMANIZER_COLOR
+    );
   }
 }
 
@@ -988,23 +1013,38 @@ async function loadHumanizerHistory() {
 
     const data = await response.json();
 
-    // Support common response formats.
-    humanizerHistory = Array.isArray(data.history)
-      ? data.history
-      : Array.isArray(data.items)
-        ? data.items
-        : Array.isArray(data.reports)
-          ? data.reports
-          : Array.isArray(data.results)
-            ? data.results
-            : Array.isArray(data)
-              ? data
-              : [];
+    console.log(
+      "[Dashboard] Humanizer history API response:",
+      data
+    );
+
+    // Match the response formats supported by humanize-history.js.
+
+    const candidates = [
+      data,
+      data?.results,
+      data?.data,
+      data?.items,
+      data?.history,
+      data?.reports,
+      data?.data?.results,
+      data?.data?.items,
+      data?.data?.history,
+      data?.data?.reports
+    ];
+
+    humanizerHistory =
+      candidates.find(Array.isArray) || [];
+
+    console.log(
+      "[Dashboard] Humanizer history records:",
+      humanizerHistory
+    );
 
     renderActivity();
 
   } catch (error) {
-    console.warn(
+    console.error(
       "Could not load Humanizer history:",
       error
     );
@@ -1016,7 +1056,7 @@ async function loadHumanizerHistory() {
 }
 
 // =========================================
-// LOAD RECENT REPORTS
+// LOAD RECENT TURNITIN REPORTS
 // =========================================
 
 async function loadReports() {
@@ -1060,7 +1100,7 @@ async function loadReports() {
 }
 
 // =========================================
-// LOAD DASHBOARD
+// LOAD COMPLETE DASHBOARD
 // =========================================
 
 async function loadDashboard() {
@@ -1077,6 +1117,7 @@ async function loadDashboard() {
 
 document.querySelectorAll(".tab").forEach(button => {
   button.addEventListener("click", () => {
+
     document.querySelectorAll(".tab").forEach(tab => {
       tab.classList.remove("active");
     });
@@ -1093,29 +1134,23 @@ document.querySelectorAll(".tab").forEach(button => {
 // AUTHENTICATION
 // =========================================
 
-// Initialize profile dropdown once.
 setupProfileDropdown();
 
-// Check Firebase login state.
 onAuthStateChanged(auth, async user => {
+
   if (!user) {
     window.location.href = "/login.html";
     return;
   }
 
-  // Populate profile with Firebase user details.
   setProfile(user);
 
-  // Load dashboard data.
   await loadDashboard();
 
-  // Initialize hidden selector.
   setupLanguageSelector();
 
-  // Initialize visible custom dropdown.
   setupCustomLanguageMenu();
 
-  // Restore previously selected language.
   const savedLanguage =
     localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en";
 
