@@ -1,11 +1,17 @@
+
 import express from "express";
 import User from "../models/user.js";
 
 const router = express.Router();
 
 const STUDYSOLUTIONS_URL = "https://www.studysolutions.app/api/v1";
+
 const MAX_WORDS = 25000;
 const MIN_WORDS = 10;
+
+const PRICE_PER_1000_WORDS = 0.10;
+
+// ================= AUTHENTICATION =================
 
 function requireLogin(req, res, next) {
   if (!req.firebaseUser?.uid) {
@@ -16,6 +22,8 @@ function requireLogin(req, res, next) {
 
   next();
 }
+
+// ================= STUDYSOLUTIONS HEADERS =================
 
 function getStudySolutionsHeaders() {
   const key = process.env.SS_API_KEY;
@@ -30,6 +38,8 @@ function getStudySolutionsHeaders() {
   };
 }
 
+// ================= WORD COUNT =================
+
 function countWords(value) {
   const text = String(value || "").trim();
 
@@ -38,19 +48,30 @@ function countWords(value) {
     : 0;
 }
 
-// $0.10 per 1,000 words.
-// Integer cents prevent floating-point billing errors.
-function calculateCostCents(words) {
-  return words > 0
-    ? Math.ceil(words / 100)
-    : 0;
-}
+// ================= PRICING =================
 
-function usd(cents) {
+// $0.10 per 1,000 words.
+// Round up to the next 1,000-word billing unit.
+function calculateCost(words) {
+  if (!words || words <= 0) return 0;
+
   return Number(
-    (Number(cents || 0) / 100).toFixed(2)
+    (
+      Math.ceil(words / 1000) *
+      PRICE_PER_1000_WORDS
+    ).toFixed(2)
   );
 }
+
+// Available words based on $0.10 per 1,000 words.
+function calculateAvailableWords(balance) {
+  return Math.floor(
+    (Number(balance || 0) / PRICE_PER_1000_WORDS) *
+    1000
+  );
+}
+
+// ================= JSON RESPONSE =================
 
 async function readJson(response) {
   const raw = await response.text();
@@ -82,26 +103,24 @@ async function readJson(response) {
   return data;
 }
 
-async function refundBalance(
-  firebaseUid,
-  costCents,
-  reason
-) {
-  if (!costCents) return;
+// ================= REFUND BALANCE =================
+
+async function refundBalance(firebaseUid, costUsd, reason) {
+  if (!costUsd) return;
 
   const result = await User.updateOne(
     { firebaseUid },
     {
       $inc: {
-        humanizerBalanceCents: costCents
+        humanizerBalance: costUsd
       }
     }
   );
 
   if (result.modifiedCount !== 1) {
-    console.error("[Humanizer] Refund failed", {
+    console.error("[Humanizer] Refund failed:", {
       firebaseUid,
-      costCents,
+      costUsd,
       reason
     });
 
@@ -109,9 +128,16 @@ async function refundBalance(
       "Could not refund Humanizer balance"
     );
   }
+
+  console.log(
+    `[Humanizer] Refund successful: $${costUsd.toFixed(2)}`
+  );
 }
 
+// ================= GET WALLET BALANCE =================
+
 // GET /api/humanize/credits
+
 router.get(
   "/credits",
   requireLogin,
@@ -120,7 +146,7 @@ router.get(
       const user = await User.findOne({
         firebaseUid: req.firebaseUser.uid
       })
-        .select("humanizerBalanceCents")
+        .select("humanizerBalance")
         .lean();
 
       if (!user) {
@@ -129,15 +155,19 @@ router.get(
         });
       }
 
-      const humanizerBalanceCents =
-        user.humanizerBalanceCents ?? 0;
+      const humanizerBalance = Number(
+        (user.humanizerBalance || 0).toFixed(2)
+      );
+
+      const availableWords =
+        calculateAvailableWords(humanizerBalance);
 
       return res.json({
-        humanizerBalanceCents,
-        humanizerBalanceUsd: usd(
-          humanizerBalanceCents
-        )
+        humanizerBalance,
+        availableWords,
+        pricePer1000Words: PRICE_PER_1000_WORDS
       });
+
     } catch (error) {
       console.error(
         "[Humanizer] Balance read failed:",
@@ -151,9 +181,10 @@ router.get(
   }
 );
 
+// ================= HUMANIZE TEXT =================
+
 // POST /api/humanize
-// Proxies StudySolutions NDJSON to the browser.
-// SS_API_KEY stays private on the server.
+
 router.post(
   "/",
   requireLogin,
@@ -185,16 +216,18 @@ router.post(
       });
     }
 
-    const costCents = calculateCostCents(words);
+    const costUsd = calculateCost(words);
 
     let reserved = false;
     let upstreamAccepted = false;
 
     try {
+      // ================= GET ACCOUNT =================
+
       const account = await User.findOne({
         firebaseUid
       })
-        .select("humanizerBalanceCents")
+        .select("humanizerBalance")
         .lean();
 
       if (!account) {
@@ -203,20 +236,22 @@ router.post(
         });
       }
 
-      const balanceBefore =
-        account.humanizerBalanceCents ?? 0;
+      const balanceBefore = Number(
+        account.humanizerBalance || 0
+      );
 
-      // Atomically reserve the user's balance.
+      // ================= RESERVE BALANCE =================
+
       const updatedUser = await User.findOneAndUpdate(
         {
           firebaseUid,
-          humanizerBalanceCents: {
-            $gte: costCents
+          humanizerBalance: {
+            $gte: costUsd
           }
         },
         {
           $inc: {
-            humanizerBalanceCents: -costCents
+            humanizerBalance: -costUsd
           }
         },
         {
@@ -227,14 +262,24 @@ router.post(
       if (!updatedUser) {
         return res.status(402).json({
           error: "Insufficient Humanizer balance",
-          costCents,
-          costUsd: usd(costCents),
-          humanizerBalanceCents: balanceBefore,
-          humanizerBalanceUsd: usd(balanceBefore)
+          costUsd,
+          humanizerBalance: balanceBefore,
+          availableWords: calculateAvailableWords(
+            balanceBefore
+          )
         });
       }
 
       reserved = true;
+
+      console.log("[Humanizer] Balance reserved:", {
+        firebaseUid,
+        words,
+        costUsd,
+        remainingBalance: updatedUser.humanizerBalance
+      });
+
+      // ================= CALL STUDYSOLUTIONS =================
 
       let upstream;
 
@@ -257,9 +302,12 @@ router.post(
             signal: AbortSignal.timeout(120000)
           }
         );
+
       } catch (networkError) {
-        // A network failure may happen after the provider
-        // has accepted the request. Avoid an unsafe refund.
+        // Submission outcome may be uncertain.
+        // Do not refund automatically because the provider
+        // might already have accepted the request.
+
         console.error(
           "[Humanizer] Ambiguous StudySolutions submission:",
           networkError
@@ -269,6 +317,8 @@ router.post(
           error: "The submission outcome is uncertain. Check History before retrying."
         });
       }
+
+      // ================= HANDLE PROVIDER ERROR =================
 
       if (!upstream.ok) {
         const providerError = await readJson(
@@ -294,7 +344,7 @@ router.post(
         if (definitiveRejection) {
           await refundBalance(
             firebaseUid,
-            costCents,
+            costUsd,
             "provider rejected request"
           );
 
@@ -314,6 +364,8 @@ router.post(
       }
 
       upstreamAccepted = true;
+
+      // ================= STREAM RESPONSE =================
 
       res.status(200);
 
@@ -353,7 +405,7 @@ router.post(
             providerErrorSeen = true;
           }
         } catch {
-          // Preserve the original provider NDJSON.
+          // Preserve original provider NDJSON.
         }
       };
 
@@ -394,10 +446,12 @@ router.post(
           res.write(buffer);
         }
 
+        // ================= STREAM ERROR REFUND =================
+
         if (providerErrorSeen) {
           await refundBalance(
             firebaseUid,
-            costCents,
+            costUsd,
             "provider emitted stream error"
           );
 
@@ -407,9 +461,11 @@ router.post(
         if (!res.destroyed) {
           res.end();
         }
+
       } catch (streamError) {
-        // The provider may have completed even if the
-        // client connection dropped. Check History.
+        // Provider may have completed even if connection dropped.
+        // Check History before any manual reconciliation.
+
         console.error(
           "[Humanizer] Stream interrupted:",
           streamError
@@ -419,6 +475,7 @@ router.post(
           res.end();
         }
       }
+
     } catch (error) {
       console.error(
         "[Humanizer] Request failed:",
@@ -451,7 +508,10 @@ router.post(
   }
 );
 
-// GET /api/humanize/history?limit=20&starting_after=req_...
+// ================= HUMANIZATION HISTORY =================
+
+// GET /api/humanize/history
+
 router.get(
   "/history",
   requireLogin,
@@ -492,6 +552,7 @@ router.get(
       const data = await readJson(response);
 
       return res.json(data);
+
     } catch (error) {
       console.error(
         "[Humanizer] History list failed:",
@@ -515,7 +576,10 @@ router.get(
   }
 );
 
+// ================= SINGLE HISTORY ITEM =================
+
 // GET /api/humanize/history/:id
+
 router.get(
   "/history/:id",
   requireLogin,
@@ -540,7 +604,7 @@ router.get(
 
       const data = await readJson(response);
 
-      // Verify ownership if the provider returns user.
+      // Verify ownership if provider returns user.
       if (
         data.user &&
         data.user !== req.firebaseUser.uid
@@ -550,8 +614,7 @@ router.get(
         });
       }
 
-      // If provider omits user, confirm the item
-      // exists in this authenticated user's history.
+      // If provider omits user, verify through user's history.
       if (!data.user) {
         const params = new URLSearchParams({
           user: req.firebaseUser.uid,
@@ -584,6 +647,7 @@ router.get(
       }
 
       return res.json(data);
+
     } catch (error) {
       console.error(
         "[Humanizer] History item failed:",
