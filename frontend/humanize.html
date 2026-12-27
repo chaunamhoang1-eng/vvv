@@ -18,125 +18,92 @@
 
 <body>
   <main class="container">
-
-    <!-- HOME BUTTON -->
-    <div class="humanizer-topbar">
-      <a href="/dashboard.html" class="home-btn">
-        <span aria-hidden="true">←</span> Home
+    <header class="site-header">
+      <a class="brand" href="/dashboard.html" aria-label="PlagX home">
+        <span class="brand-mark">P</span><span>PlagX</span>
       </a>
-    </div>
+      <nav class="header-nav" aria-label="Main navigation">
+        <a href="/dashboard.html" class="nav-link">Dashboard</a>
+        <a href="/dashboard.html" class="nav-link active">Humanizer</a>
+      </nav>
+      <div class="header-balance">
+        <span class="balance-caption">HUMANIZER BALANCE</span>
+        <strong id="humanizerCredits">Loading...</strong>
+      </div>
+    </header>
 
-    <h1 class="title">AI <span>Humanizer Pro</span></h1>
-
-    <div class="humanizer-layout">
-
-      <!-- SIDEBAR -->
-      <aside class="sidebar">
-        <h2>Your Credits</h2>
-
-        <div class="balance-card">
-          <div class="credit-label">Humanizer Balance</div>
-
-          <div>
-            <span id="humanizerCredits" class="credit-value">Loading...</span>
-            <span class="balance-unit">credits</span>
+    <section class="humanizer-shell" id="humanizerShell">
+      <div class="editor-grid" id="editorGrid">
+        <section class="editor-card input-card" aria-labelledby="inputHeading">
+          <div class="panel-header">
+            <div class="panel-heading">
+              <span class="panel-icon">✎</span>
+              <h1 id="inputHeading">INPUT CONTENT</h1>
+            </div>
+            <div class="toolbar">
+              <div class="model-control">
+                <label for="toneSelect">✧ Model / Style</label>
+                <select id="toneSelect" name="tone" aria-label="Writing style">
+                  <option value="Standard">Standard</option>
+                  <option value="Casual">Casual</option>
+                  <option value="Professional" selected>Professional</option>
+                  <option value="Academic">Academic</option>
+                </select>
+              </div>
+              <button type="button" class="toolbar-chip" id="historyButton" disabled title="History will be available soon">◷ History</button>
+              <span class="ai-chip" id="aiIndicator">AI —</span>
+            </div>
           </div>
 
-          <a
-            href="https://scanai.sell.app/"
-            class="refresh-credit purchase-credit"
-            target="_blank"
-            rel="noopener noreferrer">
-            Purchase Credits
-          </a>
+          <div class="upload-row">
+            <label for="fileInput" class="upload-button">＋ Upload file</label>
+            <input type="file" id="fileInput" accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            <span id="selectedFileName">TXT, DOCX or PDF · Up to 5,000 words</span>
+          </div>
 
-          <small class="credit-help">
-            Humanizer credits are separate from your plagiarism-check
-            credits. Only Humanizer credits are used here.
-          </small>
-        </div>
+          <textarea id="inputText" placeholder="Paste your AI-generated content here..." aria-label="Text to humanize" spellcheck="true"></textarea>
 
-        <h3>Credit Pricing</h3>
+          <div class="input-footer">
+            <div class="usage-meta">
+              <span><strong id="wordCount">0</strong>/5,000 words</span>
+              <span>Estimated cost: <strong id="creditsRequired">$0.00</strong></span>
+            </div>
+            <button type="button" id="clearTextButton" class="clear-button">× Clear</button>
+          </div>
 
-        <ul class="pricing-list">
-          <li><span>1–1,000 words</span><strong>1 credit</strong></li>
-          <li><span>1,001–2,000 words</span><strong>2 credits</strong></li>
-          <li><span>2,001–3,000 words</span><strong>3 credits</strong></li>
-          <li><span>3,001–4,000 words</span><strong>4 credits</strong></li>
-          <li><span>4,001–5,000 words</span><strong>5 credits</strong></li>
-        </ul>
+          <div class="input-bottom">
+            <div id="creditMessage" role="status" aria-live="polite"></div>
+            <button type="button" id="humanizeButton" class="btn" disabled>✦ Humanize</button>
+            <p class="pricing-note">Humanization costs $0.10 per 1,000 words. Your Plagiarism Checker credits are not used.</p>
+          </div>
+        </section>
 
-        <div class="supported-files">
-          <strong>Supported files</strong><br>
-          TXT, DOCX and text-based PDF<br>
-          Maximum 5,000 words per request
-        </div>
-      </aside>
-
-      <!-- MAIN EDITOR -->
-      <section class="box">
-        <label class="field-label" for="inputText">Text to humanize</label>
-
-        <div class="upload-panel">
-          <label for="fileInput" class="upload-button">Upload File</label>
-
-          <input
-            type="file"
-            id="fileInput"
-            accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-
-          <span id="selectedFileName">
-            Upload a TXT, DOCX or PDF file to extract its text.
-          </span>
-        </div>
-
-        <textarea
-          id="inputText"
-          placeholder="Paste your text here (minimum 10 words)…"
-          aria-label="Text to humanize"
-          spellcheck="true"></textarea>
-
-        <div class="editor-actions">
-          <button type="button" id="clearTextButton" class="secondary-button">
-            Clear Text
-          </button>
-
-          <small class="credit-help">
-            You can edit extracted text before submitting.
-          </small>
-        </div>
-
-        <div class="usage-panel">
-          <div>Words: <strong id="wordCount">0</strong></div>
-          <div>Estimated cost: <strong id="creditsRequired">0 credits</strong></div>
-        </div>
-
-        <div class="controls">
-          <label for="toneSelect">Writing style</label>
-
-          <select id="toneSelect" name="tone">
-            <option value="Standard">Standard</option>
-            <option value="Casual">Casual</option>
-            <option value="Professional" selected>Professional</option>
-            <option value="Academic">Academic</option>
-          </select>
-        </div>
-
-        <button type="button" id="humanizeButton" class="btn" disabled>
-          Loading Credits...
-        </button>
-
-        <div id="creditMessage" role="status" aria-live="polite"></div>
-        <div id="resultBox" aria-live="polite" aria-atomic="true"></div>
-
-        <div id="outputActions" class="output-actions">
-          <button type="button" id="copyHumanizedBtn">Copy Text</button>
-          <button type="button" id="downloadHumanizedBtn">Download as TXT</button>
-        </div>
-
-        <div id="outputActionMessage" role="status" aria-live="polite"></div>
-      </section>
-    </div>
+        <section class="editor-card output-card" id="outputCard" aria-labelledby="outputHeading">
+          <div class="panel-header">
+            <div class="panel-heading">
+              <span class="panel-icon output-icon">ϟ</span>
+              <h2 id="outputHeading">HUMANIZED OUTPUT</h2>
+            </div>
+            <span class="status-chip" id="outputStatus">Waiting for input</span>
+          </div>
+          <div class="output-content" id="resultBox" aria-live="polite" aria-atomic="true">
+            <div class="output-placeholder">
+              <span class="placeholder-spark">✧</span>
+              <p>Your humanized text will appear here.</p>
+              <small>Enter your content and click Humanize to begin.</small>
+            </div>
+          </div>
+          <div class="output-footer">
+            <span id="outputWordCount">0 words</span>
+            <div id="outputActions" class="output-actions">
+              <button type="button" id="copyHumanizedBtn">▢ Copy</button>
+              <button type="button" id="downloadHumanizedBtn">↓ Download</button>
+            </div>
+          </div>
+          <div id="outputActionMessage" role="status" aria-live="polite"></div>
+        </section>
+      </div>
+    </section>
   </main>
 
   <!-- FIREBASE AUTHENTICATION -->
@@ -265,13 +232,13 @@
 
       function updatePreview() {
         const words = countWords(input.value);
-        const credits = words > 0 ? Math.ceil(words / 1000) : 0;
+        const costCents = words > 0 ? Math.ceil(words / 100) : 0;
 
         wordElement.textContent = words.toLocaleString();
 
         creditsElement.textContent = words > 5000
           ? "Maximum exceeded"
-          : `${credits} credit${credits === 1 ? "" : "s"}`;
+          : `$${(costCents / 100).toFixed(2)}`;
 
         if (typeof window.updateCreditPreview === "function") {
           window.updateCreditPreview();
@@ -280,6 +247,58 @@
 
       input.addEventListener("input", updatePreview);
       updatePreview();
+    })();
+  </script>
+
+  <!-- DYNAMIC SINGLE / SPLIT EDITOR LAYOUT -->
+  <script>
+    (() => {
+      const shell = document.getElementById("humanizerShell");
+      const input = document.getElementById("inputText");
+      const humanizeButton = document.getElementById("humanizeButton");
+      const clearButton = document.getElementById("clearTextButton");
+      const outputStatus = document.getElementById("outputStatus");
+      const outputWordCount = document.getElementById("outputWordCount");
+      const resultBox = document.getElementById("resultBox");
+
+      humanizeButton.addEventListener("click", () => {
+        shell.classList.add("is-processing");
+        outputStatus.textContent = "Processing...";
+        requestAnimationFrame(() => {
+          document.getElementById("outputCard").scrollIntoView({
+            behavior: "smooth",
+            block: "nearest"
+          });
+        });
+      });
+
+      clearButton.addEventListener("click", () => {
+        shell.classList.remove("is-processing");
+        outputStatus.textContent = "Waiting for input";
+        outputWordCount.textContent = "0 words";
+      });
+
+      input.addEventListener("input", () => {
+        if (!input.value.trim() && !resultBox.querySelector(".humanized-text")) {
+          shell.classList.remove("is-processing");
+          outputStatus.textContent = "Waiting for input";
+        }
+      });
+
+      new MutationObserver(() => {
+        const output = resultBox.querySelector(".humanized-text");
+        if (output) {
+          const count = output.innerText.trim()
+            ? output.innerText.trim().split(/\\s+/u).length : 0;
+          outputWordCount.textContent = `${count.toLocaleString()} words`;
+          outputStatus.textContent = "Completed";
+          shell.classList.add("is-processing");
+        }
+      }).observe(resultBox, {
+        childList: true,
+        subtree: true,
+        characterData: true
+      });
     })();
   </script>
 
