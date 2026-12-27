@@ -41,7 +41,7 @@
               <h1 id="inputHeading">INPUT CONTENT</h1>
             </div>
             <div class="toolbar">
-              <button type="button" class="toolbar-chip" id="historyButton" disabled title="History will be available soon">◷ History</button>
+              <button type="button" class="toolbar-chip" id="historyButton" title="View your previous humanizations">◷ History</button>
               <span class="ai-chip" id="aiIndicator">AI —</span>
             </div>
           </div>
@@ -96,6 +96,26 @@
       </div>
     </section>
   </main>
+
+
+  <div class="history-overlay" id="historyOverlay" hidden>
+    <section class="history-modal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="history-modal-header">
+        <div>
+          <h2 id="historyTitle">Humanizer History</h2>
+          <p>Your previous humanized documents</p>
+        </div>
+        <button type="button" class="history-close" id="historyClose" aria-label="Close history">×</button>
+      </div>
+      <div class="history-list" id="historyList" aria-live="polite">
+        <div class="history-empty">Loading your history...</div>
+      </div>
+      <div class="history-modal-footer">
+        <span id="historyMessage"></span>
+        <button type="button" class="toolbar-chip" id="historyLoadMore" hidden>Load more</button>
+      </div>
+    </section>
+  </div>
 
   <!-- FIREBASE AUTHENTICATION -->
   <script type="module">
