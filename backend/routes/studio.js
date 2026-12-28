@@ -297,8 +297,7 @@ function getFillColor(fn, args) {
     if (typeof args[0] === "string") {
       return args[0];
     }
-
-    if (
+        if (
       Array.isArray(args[0]) ||
       ArrayBuffer.isView(args[0])
     ) {
@@ -598,7 +597,7 @@ function textItemBounds(item) {
   }
 
   return {
-    x,
+        x,
     y: y - height,
     top: y,
     bottom: y - height,
@@ -668,18 +667,10 @@ function extractHighlightedText(
 function buildPdfLines(textContent) {
   const items = [];
 
-  for (
-    const item of textContent.items || []
-  ) {
-    if (
-      !item.str ||
-      !item.str.trim()
-    ) {
-      continue;
-    }
+  for (const item of textContent.items || []) {
+    if (!item.str || !item.str.trim()) continue;
 
     const bounds = textItemBounds(item);
-
     if (!bounds) continue;
 
     items.push({
@@ -694,10 +685,7 @@ function buildPdfLines(textContent) {
   }
 
   items.sort((a, b) => {
-    if (Math.abs(a.y - b.y) > 3) {
-      return b.y - a.y;
-    }
-
+    if (Math.abs(a.y - b.y) > 3) return b.y - a.y;
     return a.x - b.x;
   });
 
@@ -705,8 +693,7 @@ function buildPdfLines(textContent) {
 
   for (const item of items) {
     let line = lines.find(
-      candidate =>
-        Math.abs(candidate.y - item.y) <= 3
+      candidate => Math.abs(candidate.y - item.y) <= 3
     );
 
     if (!line) {
@@ -716,97 +703,122 @@ function buildPdfLines(textContent) {
         bottom: item.bottom,
         items: []
       };
-
       lines.push(line);
     }
 
     line.items.push(item);
-
-    line.top = Math.max(
-      line.top,
-      item.top
-    );
-
-    line.bottom = Math.min(
-      line.bottom,
-      item.bottom
-    );
+    line.top = Math.max(line.top, item.top);
+    line.bottom = Math.min(line.bottom, item.bottom);
   }
 
   for (const line of lines) {
-    line.items.sort(
-      (a, b) => a.x - b.x
-    );
+    line.items.sort((a, b) => a.x - b.x);
 
-    line.text = line.items
-      .map(item => item.text)
-      .join("")
-      .replace(/\s+/g, " ")
-      .trim();
+    let text = "";
 
-    line.left = Math.min(
-      ...line.items.map(item => item.x)
-    );
+    for (let index = 0; index < line.items.length; index++) {
+      const item = line.items[index];
+      const previous = line.items[index - 1];
 
+      // PDF text items are often split at word boundaries. Use their
+      // horizontal positions to restore a missing space without
+      // inserting spaces inside words.
+      if (previous) {
+        const gap = item.x - (previous.x + previous.width);
+        const averageCharWidth =
+          previous.text.length > 0
+            ? previous.width / previous.text.length
+            : 3;
+
+        const needsSpace =
+          gap > Math.max(1.2, averageCharWidth * 0.18) &&
+          !/\s$/.test(text) &&
+          !/^[,.;:!?%)\]}]/.test(item.text);
+
+        if (needsSpace) text += " ";
+      }
+
+      item.lineStart = text.length;
+      text += item.text;
+      item.lineEnd = text.length;
+    }
+
+    line.text = text;
+    line.left = Math.min(...line.items.map(item => item.x));
     line.right = Math.max(
-      ...line.items.map(
-        item => item.x + item.width
-      )
+      ...line.items.map(item => item.x + item.width)
     );
   }
 
-  lines.sort(
-    (a, b) => b.y - a.y
-  );
-
-  return lines.filter(
-    line => line.text.length > 0
-  );
+  lines.sort((a, b) => b.y - a.y);
+  return lines.filter(line => line.text.length > 0);
 }
 
 /* =========================================================
-   10. BUILD PARAGRAPHS
+   10. BUILD PARAGRAPHS WITH CHARACTER OFFSETS
 ========================================================= */
 
 function buildPdfParagraphs(textContent) {
   const lines = buildPdfLines(textContent);
-
   if (!lines.length) return [];
 
   const paragraphs = [];
-
   let current = [];
 
   function saveParagraph() {
     if (!current.length) return;
 
-    const text = current
-      .map(line => line.text)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
+    let text = "";
 
-    if (text) {
+    for (let lineIndex = 0; lineIndex < current.length; lineIndex++) {
+      const line = current[lineIndex];
+      if (lineIndex > 0) text += " ";
+
+      line.paragraphStart = text.length;
+      text += line.text;
+      line.paragraphEnd = text.length;
+
+      // Map each PDF text item into the paragraph string. The line text
+      // can have inserted spaces, so calculate offsets from item geometry
+      // and the same spacing rule used by buildPdfLines.
+      let cursor = line.paragraphStart;
+
+      for (let itemIndex = 0; itemIndex < line.items.length; itemIndex++) {
+        const item = line.items[itemIndex];
+        const previous = line.items[itemIndex - 1];
+
+        if (previous) {
+          const gap = item.x - (previous.x + previous.width);
+          const averageCharWidth =
+            previous.text.length > 0
+              ? previous.width / previous.text.length
+              : 3;
+
+          const needsSpace =
+            gap > Math.max(1.2, averageCharWidth * 0.18) &&
+            cursor > line.paragraphStart &&
+            !/\s$/.test(text.slice(cursor - 1, cursor)) &&
+            !/^[,.;:!?%)\]}]/.test(item.text);
+
+          if (needsSpace) cursor += 1;
+        }
+
+        item.paragraphStart = cursor;
+        item.paragraphEnd = cursor + item.text.length;
+        item.paragraphIndex = paragraphs.length;
+        cursor = item.paragraphEnd;
+      }
+    }
+
+    if (text.trim()) {
       paragraphs.push({
         text,
-
-        top: Math.max(
-          ...current.map(line => line.top)
-        ),
-
-        bottom: Math.min(
-          ...current.map(line => line.bottom)
-        ),
-
-        left: Math.min(
-          ...current.map(line => line.left)
-        ),
-
-        right: Math.max(
-          ...current.map(line => line.right)
-        ),
-
-        lines: current.length
+        top: Math.max(...current.map(line => line.top)),
+        bottom: Math.min(...current.map(line => line.bottom)),
+        left: Math.min(...current.map(line => line.left)),
+        right: Math.max(...current.map(line => line.right)),
+        lines: current.length,
+        lineItems: current
       });
     }
 
@@ -819,44 +831,123 @@ function buildPdfParagraphs(textContent) {
       continue;
     }
 
-    const previous =
-      current[current.length - 1];
-
-    const verticalGap =
-      previous.y - line.y;
-
-    const previousHeight =
-      Math.max(
-        1,
-        previous.top - previous.bottom
-      );
-
-    const lineHeight =
-      Math.max(
-        1,
-        line.top - line.bottom
-      );
-
-    const typicalHeight =
-      Math.max(
-        previousHeight,
-        lineHeight
-      );
+    const previous = current[current.length - 1];
+    const verticalGap = previous.y - line.y;
+    const previousHeight = Math.max(1, previous.top - previous.bottom);
+    const lineHeight = Math.max(1, line.top - line.bottom);
+    const typicalHeight = Math.max(previousHeight, lineHeight);
 
     const paragraphBreak =
       verticalGap > typicalHeight * 1.85 ||
       verticalGap > 24;
 
-    if (paragraphBreak) {
-      saveParagraph();
-    }
-
+    if (paragraphBreak) saveParagraph();
     current.push(line);
   }
 
   saveParagraph();
-
   return paragraphs;
+}
+
+/* =========================================================
+   10A. EXPAND HIGHLIGHTS TO COMPLETE SENTENCES
+========================================================= */
+
+function findSentenceBoundaries(text) {
+  const boundaries = [];
+  const punctuation = /[.!?]+["'”’)\]]*(?=\s|$)/g;
+  const abbreviations = new Set([
+    "e.g", "i.e", "etc", "vs", "fig", "no", "approx",
+    "mr", "mrs", "ms", "dr", "prof", "inc", "Ltd".toLowerCase(),
+    "al", "et"
+  ]);
+
+  let match;
+
+  while ((match = punctuation.exec(text)) !== null) {
+    const punctuationEnd = match.index + match[0].length;
+    const before = text.slice(0, match.index + 1);
+    const previousToken =
+      (before.match(/([A-Za-z]+)$/) || [])[1]?.toLowerCase() || "";
+
+    // Avoid splitting common abbreviations such as "e.g." and "et al."
+    if (abbreviations.has(previousToken)) continue;
+
+    let nextStart = punctuationEnd;
+    while (nextStart < text.length && /\s/.test(text[nextStart])) {
+      nextStart++;
+    }
+
+    boundaries.push({
+      start: nextStart,
+      end: punctuationEnd
+    });
+  }
+
+  return boundaries;
+}
+
+function expandSelectionToSentences(paragraphText, selectionStart, selectionEnd) {
+  const safeStart = Math.max(0, Math.min(selectionStart, paragraphText.length));
+  const safeEnd = Math.max(safeStart, Math.min(selectionEnd, paragraphText.length));
+  const boundaries = findSentenceBoundaries(paragraphText);
+
+  let start = 0;
+  let end = paragraphText.length;
+
+  for (const boundary of boundaries) {
+    if (boundary.end <= safeStart) start = boundary.start;
+    if (boundary.start >= safeEnd) {
+      end = boundary.end;
+      break;
+    }
+  }
+
+  return {
+    start: Math.max(0, start),
+    end: Math.min(paragraphText.length, end),
+    text: paragraphText.slice(start, end).trim()
+  };
+}
+    if (boundary.start >= safeEnd) {
+      end = boundary.end;
+      break;
+    }
+  }
+
+  // Trim only whitespace; retain the full sentence punctuation.
+  while (start < end && /\s/.test(paragraphText[start])) start++;
+  while (end > start && /\s/.test(paragraphText[end - 1])) end--;
+
+  return {
+    text: paragraphText.slice(start, end),
+    start,
+    end
+  };
+}
+
+function isProtectedNonProse(text) {
+  const value = String(text || "").trim();
+  if (!value) return true;
+
+  // Equations and calculation steps should never be sent to a humanizer.
+  if (
+    /(?:\bPED\b|\bPES\b)\s*=/.test(value) ||
+    /(?:=|≤|≥|≈|−|×|÷)\s*[-+]?\d/.test(value) ||
+    /\b(?:Given information|Step\s*\d+|Calculation)\b/i.test(value)
+  ) {
+    return true;
+  }
+
+  // Short, label-like selections are likely table headings/cells.
+  const words = value.split(/\s+/).filter(Boolean);
+  const hasSentenceEnding = /[.!?]["'”’)\]]*$/.test(value);
+
+  if (words.length <= 8 && value.length <= 80 && !hasSentenceEnding) {
+    return true;
+  }
+
+  return false;
 }
 
 /* =========================================================
@@ -924,7 +1015,10 @@ function getParagraphContext(
 
   return {
     context: contextParagraphs.join("\n\n"),
-    contextParagraphs
+    contextParagraphs,
+    paragraph: selectedParagraphs.length === 1
+      ? selectedParagraphs[0]
+      : null
   };
 }
 
@@ -939,48 +1033,89 @@ function groupHighlightedItems(
 ) {
   if (!items.length) return [];
 
-  const sorted = [...items].sort(
-    (a, b) => {
-      if (Math.abs(a.y - b.y) > 3) {
-        return b.y - a.y;
-      }
-
-      return a.x - b.x;
-    }
-  );
+  const sorted = [...items].sort((a, b) => {
+    if (Math.abs(a.y - b.y) > 3) return b.y - a.y;
+    return a.x - b.x;
+  });
 
   const passages = [];
-
   let current = [];
   let previousY = null;
 
   function savePassage() {
     if (!current.length) return;
 
-    const text = current
+    const highlightedText = current
       .map(item => item.text)
       .join(" ")
       .replace(/\s+/g, " ")
       .trim();
 
-    if (text.length >= 20) {
-      const contextData =
-        getParagraphContext(
-          current,
-          paragraphs
-        );
+    if (highlightedText.length >= 20) {
+      const contextData = getParagraphContext(current, paragraphs);
+
+      let expanded = null;
+      if (contextData.paragraph) {
+        const matchedOffsets = [];
+
+        for (const highlighted of current) {
+          for (const line of contextData.paragraph.lineItems || []) {
+            for (const item of line.items || []) {
+              const sameText = item.text === highlighted.text;
+              const samePosition =
+                Math.abs(item.x - highlighted.x) < 2 &&
+                Math.abs(item.y - highlighted.y) < 3;
+
+              if (
+                sameText &&
+                samePosition &&
+                Number.isInteger(item.paragraphStart) &&
+                Number.isInteger(item.paragraphEnd)
+              ) {
+                matchedOffsets.push({
+                  start: item.paragraphStart,
+                  end: item.paragraphEnd
+                });
+              }
+            }
+          }
+        }
+
+        if (matchedOffsets.length) {
+          const selectionStart = Math.min(
+            ...matchedOffsets.map(item => item.start)
+          );
+          const selectionEnd = Math.max(
+            ...matchedOffsets.map(item => item.end)
+          );
+
+          expanded = expandSelectionToSentences(
+            contextData.paragraph.text,
+            selectionStart,
+            selectionEnd
+          );
+        }
+      }
+
+      const selectedText = expanded?.text || highlightedText;
+      const protectedContent = isProtectedNonProse(selectedText);
 
       passages.push({
         page: pageNumber,
 
-        // Only selected highlighted text.
-        text,
+        // The raw Turnitin-highlighted fragment, retained for auditing.
+        highlightedText,
 
-        // Context is separate from replacement text.
+        // The full sentence-to-sentence replacement selection.
+        text: selectedText,
+
+        selectionMode: expanded ? "full_sentence" : "highlight_only",
+        protected: protectedContent,
+        protectionReason: protectedContent ? "formula_or_table_content" : null,
+
+        // Context is supplied separately and is not itself replacement text.
         context: contextData.context,
-
-        contextParagraphs:
-          contextData.contextParagraphs
+        contextParagraphs: contextData.contextParagraphs
       });
     }
 
@@ -1000,7 +1135,6 @@ function groupHighlightedItems(
   }
 
   savePassage();
-
   return passages;
 }
 
@@ -1075,7 +1209,7 @@ async function detectPdfHighlights(pdfBuffer) {
       console.log(
         `[Studio] Page ${pageNumber}: ` +
         `${highlightedItems.length} highlighted text items`
-      );
+              );
 
       const pageParagraphs =
         buildPdfParagraphs(textContent);
