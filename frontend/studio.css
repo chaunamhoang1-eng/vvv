@@ -35,3 +35,113 @@
   box-shadow: 0 2px 18px rgba(0,0,0,.18);
 }
 .document-scroll { overflow: auto; }
+
+/* =========================================
+   STUDIO DOCUMENT SCROLL FIX
+========================================= */
+
+html,
+body {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.studio-shell {
+  height: 100vh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.studio-topbar {
+  flex: 0 0 auto;
+}
+
+.studio-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+}
+
+.document-workspace {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.workspace-toolbar {
+  flex: 0 0 auto;
+}
+
+.document-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 40px 24px;
+}
+
+.document-page {
+  margin: 0 auto;
+  min-height: 0;
+  overflow: visible !important;
+}
+
+.document-page-rendered {
+  overflow: visible !important;
+}
+
+.document-page .docx-wrapper {
+  overflow: visible !important;
+}
+
+.document-page .docx-wrapper > section {
+  margin: 0 auto 24px !important;
+}
+
+.report-sidebar {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Mobile layout */
+@media (max-width: 850px) {
+  html,
+  body {
+    overflow: auto;
+  }
+
+  .studio-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .studio-main {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .document-workspace {
+    height: 75vh;
+    min-height: 500px;
+  }
+
+  .document-scroll {
+    overflow-y: auto !important;
+  }
+
+  .report-sidebar {
+    overflow: visible;
+  }
+}
