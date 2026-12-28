@@ -1,4 +1,3 @@
-
 import express from "express";
 import Order from "../models/Order.js";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -178,17 +177,17 @@ function parsePdfColor(color) {
 
 function isBlueColor(color) {
   const parsed = parsePdfColor(color);
-
   if (!parsed) return false;
 
   const [r, g, b] = parsed;
 
+  // Measured Turnitin report highlight: RGB(82, 198, 218) / #52C6DA.
   return (
-    b > 0.55 &&
-    g > 0.45 &&
-    b > r * 1.15 &&
-    g > r * 1.10 &&
-    Math.max(r, g, b) - Math.min(r, g, b) > 0.12
+    r >= 0.20 && r <= 0.45 &&
+    g >= 0.65 && g <= 0.88 &&
+    b >= 0.72 && b <= 0.95 &&
+    b > r * 1.35 &&
+    g > r * 1.25
   );
 }
 
@@ -225,22 +224,10 @@ function rectangleFromPath(values) {
 }
 
 function getFillColor(fn, args) {
-  if (fn === OPS.setFillRGBColor) {
-    return args.slice(0, 3);
-  }
-
-  if (fn === OPS.setFillColor) {
-    // Handle common string or array representations.
-    if (
-      typeof args[0] === "string" ||
-      Array.isArray(args[0])
-    ) {
-      return args[0];
-    }
-
-    if (args.length >= 3) {
-      return args.slice(0, 3);
-    }
+  // PDF.js often passes a single CSS string such as "#52c6da".
+  if (fn === OPS.setFillRGBColor || fn === OPS.setFillColor) {
+    if (args.length === 1) return parsePdfColor(args[0]);
+    if (args.length >= 3) return parsePdfColor(args.slice(0, 3));
   }
 
   return null;
@@ -386,12 +373,22 @@ function textItemBounds(item) {
 }
 
 function intersects(a, b) {
-  return (
-    a.x < b.x + b.width &&
-    a.x + a.width > b.x &&
-    a.y < b.y + b.height &&
-    a.y + a.height > b.y
-  );
+  const overlapX =
+    Math.min(a.x + a.width, b.x + b.width) -
+    Math.max(a.x, b.x);
+
+  const overlapY =
+    Math.min(a.y + a.height, b.y + b.height) -
+    Math.max(a.y, b.y);
+
+  if (overlapX <= 0 || overlapY <= 0) {
+    return false;
+  }
+
+  const overlapArea = overlapX * overlapY;
+  const itemArea = Math.max(1, a.width * a.height);
+
+  return overlapArea / itemArea >= 0.18;
 }
 
 /* =========================================================
@@ -422,6 +419,14 @@ function extractHighlightedText(textContent, rectangles) {
       });
     }
   }
+
+  matches.sort((a, b) => {
+    const vertical = b.y - a.y;
+
+    return Math.abs(vertical) > 3
+      ? vertical
+      : a.x - b.x;
+  });
 
   return matches;
 }
@@ -495,6 +500,7 @@ async function detectPdfHighlights(pdfBuffer) {
   const pdf = await loadingTask.promise;
 
   const passages = [];
+  const diagnostics = [];
 
   try {
     console.log(
@@ -524,6 +530,13 @@ async function detectPdfHighlights(pdfBuffer) {
       );
 
       if (!rectangles.length) {
+        diagnostics.push({
+          page: pageNumber,
+          blueRectangles: 0,
+          highlightedTextItems: 0,
+          passages: 0
+        });
+
         continue;
       }
 
@@ -543,6 +556,13 @@ async function detectPdfHighlights(pdfBuffer) {
           highlightedItems,
           pageNumber
         );
+
+      diagnostics.push({
+        page: pageNumber,
+        blueRectangles: rectangles.length,
+        highlightedTextItems: highlightedItems.length,
+        passages: pagePassages.length
+      });
 
       passages.push(...pagePassages);
     }
@@ -569,7 +589,10 @@ async function detectPdfHighlights(pdfBuffer) {
     unique.push(passage);
   }
 
-  return unique;
+  return {
+    passages: unique,
+    diagnostics
+  };
 }
 
 /* =========================================================
@@ -627,7 +650,7 @@ router.get("/:orderId", async (req, res) => {
 });
 
 /* =========================================================
-   STEP 3 - DETECT HIGHLIGHTS
+   DETECT HIGHLIGHTS
 ========================================================= */
 
 router.post(
@@ -646,11 +669,12 @@ router.post(
         order.aiReport.storedName
       );
 
-      const passages =
+      const detection =
         await detectPdfHighlights(pdfBuffer);
 
       console.log(
-        `[Studio] Detection complete: ${passages.length} passages`
+        `[Studio] Detection complete: ${detection.passages.length} passages`,
+        detection.diagnostics
       );
 
       res.set("Cache-Control", "private, no-store");
@@ -658,8 +682,9 @@ router.post(
       return res.json({
         success: true,
         orderId: String(order._id),
-        totalPassages: passages.length,
-        passages
+        totalPassages: detection.passages.length,
+        passages: detection.passages,
+        diagnostics: detection.diagnostics
       });
     } catch (error) {
       console.error(
