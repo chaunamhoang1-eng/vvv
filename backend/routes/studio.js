@@ -222,23 +222,21 @@ function isBlueColor(color) {
 }
 
 /* =========================================================
-   4. PDF MATRIX HELPERS
+   4. MATRIX HELPERS
 ========================================================= */
 
-function multiplyPdfMatrices(a, b) {
+function multiplyMatrices(a, b) {
   return [
     a[0] * b[0] + a[2] * b[1],
     a[1] * b[0] + a[3] * b[1],
-
     a[0] * b[2] + a[2] * b[3],
     a[1] * b[2] + a[3] * b[3],
-
     a[0] * b[4] + a[2] * b[5] + a[4],
     a[1] * b[4] + a[3] * b[5] + a[5]
   ];
 }
 
-function transformPdfPoint(x, y, matrix) {
+function transformPoint(matrix, x, y) {
   return {
     x:
       matrix[0] * x +
@@ -252,36 +250,17 @@ function transformPdfPoint(x, y, matrix) {
   };
 }
 
-function rectangleFromPoints(points) {
-  if (!points || points.length < 2) {
-    return null;
-  }
+function getBounds(points) {
+  if (!points.length) return null;
 
   const xs = points.map(point => point.x);
   const ys = points.map(point => point.y);
 
-  const left = Math.min(...xs);
-  const right = Math.max(...xs);
-  const bottom = Math.min(...ys);
-  const top = Math.max(...ys);
-
-  const width = right - left;
-  const height = top - bottom;
-
-  if (
-    !Number.isFinite(width) ||
-    !Number.isFinite(height) ||
-    width < 2 ||
-    height < 1
-  ) {
-    return null;
-  }
-
   return {
-    x: left,
-    y: bottom,
-    width,
-    height
+    left: Math.min(...xs),
+    right: Math.max(...xs),
+    top: Math.min(...ys),
+    bottom: Math.max(...ys)
   };
 }
 
@@ -289,271 +268,212 @@ function rectangleFromPoints(points) {
    5. PDF FILL COLOUR
 ========================================================= */
 
-function getFillColor(fn, args) {
-  if (
-    fn === OPS.setFillRGBColor ||
-    fn === OPS.setFillColor
-  ) {
-    if (typeof args[0] === "string") {
-      return args[0];
-    }
-        if (
-      Array.isArray(args[0]) ||
-      ArrayBuffer.isView(args[0])
-    ) {
-      return args[0];
-    }
-
-    if (args.length >= 3) {
-      return args.slice(0, 3);
-    }
+function getFillColor(operator, args, currentColor) {
+  if (operator === OPS.setFillRGBColor) {
+    return parsePdfColor(args);
   }
 
-  return null;
+  if (operator === OPS.setFillColor) {
+    if (
+      Array.isArray(args?.[0]) ||
+      ArrayBuffer.isView(args?.[0])
+    ) {
+      return parsePdfColor(args[0]);
+    }
+
+    return parsePdfColor(args);
+  }
+
+  return currentColor;
 }
 
 /* =========================================================
-   6. DETECT BLUE PDF RECTANGLES
-
-   Supports:
-   - rectangle paths
-   - moveTo / lineTo paths
-   - curve paths
-   - PDF transformations
-   - graphics save / restore
+   6. EXTRACT BLUE RECTANGLES FROM PDF
 ========================================================= */
 
 function rectanglesFromOperatorList(operatorList) {
   const rectangles = [];
 
-  const fnArray = operatorList.fnArray || [];
-  const argsArray = operatorList.argsArray || [];
+  let matrix = [
+    1, 0, 0, 1, 0, 0
+  ];
 
   let fillColor = null;
 
-  let matrix = [
-    1, 0,
-    0, 1,
-    0, 0
-  ];
-
   const matrixStack = [];
+  const colorStack = [];
 
-  let pendingPoints = [];
+  const fnArray = operatorList.fnArray || [];
+  const argsArray = operatorList.argsArray || [];
 
-  for (
-    let i = 0;
-    i < fnArray.length;
-    i++
-  ) {
-    const fn = fnArray[i];
+  for (let i = 0; i < fnArray.length; i++) {
+    const operation = fnArray[i];
     const args = argsArray[i] || [];
 
-    /* SAVE GRAPHICS STATE */
-
-    if (fn === OPS.save) {
-      matrixStack.push({
-        matrix: [...matrix],
-        fillColor
-      });
-
+    if (operation === OPS.save) {
+      matrixStack.push([...matrix]);
+      colorStack.push(fillColor);
       continue;
     }
 
-    /* RESTORE GRAPHICS STATE */
+    if (operation === OPS.restore) {
+      if (matrixStack.length) {
+        matrix = matrixStack.pop();
+      }
 
-    if (fn === OPS.restore) {
-      const previous = matrixStack.pop();
-
-      if (previous) {
-        matrix = previous.matrix;
-        fillColor = previous.fillColor;
+      if (colorStack.length) {
+        fillColor = colorStack.pop();
       }
 
       continue;
     }
 
-    /* TRANSFORMATION */
-
-    if (
-      fn === OPS.transform &&
-      args.length >= 6
-    ) {
-      const nextMatrix = args
-        .slice(0, 6)
-        .map(Number);
-
-      if (
-        nextMatrix.every(Number.isFinite)
-      ) {
-        matrix = multiplyPdfMatrices(
+    if (operation === OPS.transform) {
+      if (args.length >= 6) {
+        matrix = multiplyMatrices(
           matrix,
-          nextMatrix
+          args.slice(0, 6)
         );
       }
 
       continue;
     }
 
-    /* FILL COLOUR */
-
     if (
-      fn === OPS.setFillRGBColor ||
-      fn === OPS.setFillColor
+      operation === OPS.setFillRGBColor ||
+      operation === OPS.setFillColor
     ) {
-      fillColor = getFillColor(fn, args);
+      fillColor = getFillColor(
+        operation,
+        args,
+        fillColor
+      );
+
       continue;
     }
 
-    /* CONSTRUCT PATH */
+    if (operation === OPS.constructPath) {
+      const pathOps = args[0] || [];
+      const pathCoords = args[1] || [];
 
-    if (fn === OPS.constructPath) {
-      const operations = args[0];
-      const coordinates = args[1];
+      let coordIndex = 0;
+      let currentPath = [];
 
-      pendingPoints = [];
+      const addPoint = (x, y) => {
+        currentPath.push(
+          transformPoint(matrix, x, y)
+        );
+      };
 
-      if (
-        !operations ||
-        !coordinates
-      ) {
-        continue;
-      }
-
-      const values = Array.from(coordinates);
-
-      let offset = 0;
-
-      function addPoint(x, y) {
+      const saveRectangle = () => {
         if (
-          !Number.isFinite(x) ||
-          !Number.isFinite(y)
+          !isBlueColor(fillColor) ||
+          currentPath.length < 4
         ) {
+          currentPath = [];
           return;
         }
 
-        pendingPoints.push(
-          transformPdfPoint(
-            x,
-            y,
-            matrix
-          )
-        );
-      }
+        const bounds = getBounds(currentPath);
 
-      for (const operation of operations) {
+        if (
+          bounds &&
+          bounds.right > bounds.left &&
+          bounds.bottom > bounds.top
+        ) {
+          rectangles.push({
+            ...bounds,
+            color: fillColor
+          });
+        }
 
-        /* RECTANGLE */
+        currentPath = [];
+      };
 
-        if (operation === OPS.rectangle) {
-          const x = Number(values[offset]);
-          const y = Number(values[offset + 1]);
-          const width = Number(values[offset + 2]);
-          const height = Number(values[offset + 3]);
+      for (const pathOperation of pathOps) {
+        /*
+          PDF.js constructPath uses path operation
+          identifiers in its path operation array.
+        */
+
+        if (pathOperation === OPS.rectangle) {
+          const x = pathCoords[coordIndex++];
+          const y = pathCoords[coordIndex++];
+          const width = pathCoords[coordIndex++];
+          const height = pathCoords[coordIndex++];
+
+          currentPath = [];
 
           addPoint(x, y);
           addPoint(x + width, y);
           addPoint(x + width, y + height);
           addPoint(x, y + height);
 
-          offset += 4;
+          saveRectangle();
           continue;
         }
 
-        /* MOVE TO */
+        if (pathOperation === OPS.moveTo) {
+          coordIndex += 2;
+          currentPath = [];
 
-        if (operation === OPS.moveTo) {
-          addPoint(
-            Number(values[offset]),
-            Number(values[offset + 1])
-          );
+          const x = pathCoords[coordIndex - 2];
+          const y = pathCoords[coordIndex - 1];
 
-          offset += 2;
+          addPoint(x, y);
           continue;
         }
 
-        /* LINE TO */
+        if (pathOperation === OPS.lineTo) {
+          const x = pathCoords[coordIndex++];
+          const y = pathCoords[coordIndex++];
 
-        if (operation === OPS.lineTo) {
-          addPoint(
-            Number(values[offset]),
-            Number(values[offset + 1])
-          );
-
-          offset += 2;
+          addPoint(x, y);
           continue;
         }
 
-        /* CURVE TO */
+        if (pathOperation === OPS.curveTo) {
+          const x1 = pathCoords[coordIndex++];
+          const y1 = pathCoords[coordIndex++];
+          const x2 = pathCoords[coordIndex++];
+          const y2 = pathCoords[coordIndex++];
+          const x3 = pathCoords[coordIndex++];
+          const y3 = pathCoords[coordIndex++];
 
-        if (operation === OPS.curveTo) {
-          for (let j = 0; j < 6; j += 2) {
-            addPoint(
-              Number(values[offset + j]),
-              Number(values[offset + j + 1])
-            );
-          }
-
-          offset += 6;
+          addPoint(x1, y1);
+          addPoint(x2, y2);
+          addPoint(x3, y3);
           continue;
         }
-
-        /* CURVE TO 2 / CURVE TO 3 */
 
         if (
-          operation === OPS.curveTo2 ||
-          operation === OPS.curveTo3
+          pathOperation === OPS.curveTo2 ||
+          pathOperation === OPS.curveTo3
         ) {
-          for (let j = 0; j < 4; j += 2) {
-            addPoint(
-              Number(values[offset + j]),
-              Number(values[offset + j + 1])
-            );
+          const x1 = pathCoords[coordIndex++];
+          const y1 = pathCoords[coordIndex++];
+          const x2 = pathCoords[coordIndex++];
+          const y2 = pathCoords[coordIndex++];
+
+          addPoint(x1, y1);
+          addPoint(x2, y2);
+          continue;
+        }
+
+        if (
+          pathOperation === OPS.closePath
+        ) {
+          if (currentPath.length >= 4) {
+            saveRectangle();
           }
 
-          offset += 4;
           continue;
         }
       }
 
-      continue;
-    }
-
-    /* FILL PATH */
-
-    const isFillOperation =
-      fn === OPS.fill ||
-      fn === OPS.eoFill ||
-      fn === OPS.fillStroke ||
-      fn === OPS.eoFillStroke;
-
-    if (isFillOperation) {
-      if (
-        isBlueColor(fillColor) &&
-        pendingPoints.length >= 2
-      ) {
-        const rectangle =
-          rectangleFromPoints(
-            pendingPoints
-          );
-
-        if (rectangle) {
-          rectangles.push(rectangle);
-        }
+      if (currentPath.length >= 4) {
+        saveRectangle();
       }
-
-      pendingPoints = [];
-      continue;
-    }
-
-    /* RESET PATH */
-
-    if (
-      fn === OPS.endPath ||
-      fn === OPS.stroke ||
-      fn === OPS.closePath
-    ) {
-      pendingPoints = [];
     }
   }
 
@@ -561,57 +481,54 @@ function rectanglesFromOperatorList(operatorList) {
 }
 
 /* =========================================================
-   7. PDF TEXT COORDINATES
+   7. TEXT ITEM BOUNDS
 ========================================================= */
 
-function textItemBounds(item) {
-  const transform = item.transform;
+function textItemBounds(item, viewport) {
+  const tx = item.transform || [];
 
-  if (
-    !transform ||
-    transform.length < 6
-  ) {
-    return null;
-  }
+  const x = tx[4] || 0;
+  const y = tx[5] || 0;
 
-  const x = transform[4];
-  const y = transform[5];
+  const fontHeight = Math.hypot(
+    tx[2] || 0,
+    tx[3] || 0
+  ) || item.height || 10;
 
-  const height = Math.abs(
-    item.height ||
-    transform[3] ||
-    10
+  const width = item.width || 0;
+
+  const p1 = viewport.convertToViewportPoint(
+    x,
+    y
   );
 
-  const width = Math.abs(
-    item.width || 0
+  const p2 = viewport.convertToViewportPoint(
+    x + width,
+    y
   );
 
-  if (
-    !Number.isFinite(x) ||
-    !Number.isFinite(y) ||
-    !width ||
-    !height
-  ) {
-    return null;
-  }
+  const p3 = viewport.convertToViewportPoint(
+    x,
+    y - fontHeight
+  );
 
-  return {
-        x,
-    y: y - height,
-    top: y,
-    bottom: y - height,
-    width,
-    height
-  };
+  const points = [
+    { x: p1[0], y: p1[1] },
+    { x: p2[0], y: p2[1] },
+    { x: p3[0], y: p3[1] }
+  ];
+
+  return getBounds(points);
 }
 
 function intersects(a, b) {
-  return (
-    a.x < b.x + b.width &&
-    a.x + a.width > b.x &&
-    a.y < b.y + b.height &&
-    a.y + a.height > b.y
+  if (!a || !b) return false;
+
+  return !(
+    a.right < b.left ||
+    a.left > b.right ||
+    a.bottom < b.top ||
+    a.top > b.bottom
   );
 }
 
@@ -621,329 +538,398 @@ function intersects(a, b) {
 
 function extractHighlightedText(
   textContent,
-  rectangles
+  rectangles,
+  viewport
 ) {
-  const matches = [];
+  const highlighted = [];
 
   for (
-    const item of textContent.items || []
+    let index = 0;
+    index < textContent.items.length;
+    index++
   ) {
+    const item = textContent.items[index];
+
     if (
-      !item.str ||
+      !item ||
+      typeof item.str !== "string" ||
       !item.str.trim()
     ) {
       continue;
     }
 
-    const bounds = textItemBounds(item);
+    const bounds = textItemBounds(
+      item,
+      viewport
+    );
 
     if (!bounds) continue;
 
-    const matched = rectangles.some(
-      rectangle =>
-        intersects(bounds, rectangle)
+    const matchingRectangles = rectangles.filter(
+      rectangle => intersects(bounds, rectangle)
     );
 
-    if (matched) {
-      matches.push({
-        text: item.str,
-        x: bounds.x,
-        y: bounds.y,
-        top: bounds.top,
-        bottom: bounds.bottom,
-        width: bounds.width,
-        height: bounds.height
-      });
+    if (!matchingRectangles.length) {
+      continue;
     }
+
+    highlighted.push({
+      index,
+      text: item.str,
+      bounds,
+      transform: item.transform,
+      width: item.width,
+      height: item.height,
+      fontName: item.fontName,
+      matchingRectangles
+    });
   }
 
-  return matches;
+  return highlighted;
 }
 
 /* =========================================================
    9. BUILD PDF TEXT LINES
 ========================================================= */
 
-function buildPdfLines(textContent) {
+function buildPdfLines(textContent, viewport) {
   const items = [];
 
-  for (const item of textContent.items || []) {
-    if (!item.str || !item.str.trim()) continue;
+  for (
+    let index = 0;
+    index < textContent.items.length;
+    index++
+  ) {
+    const item = textContent.items[index];
 
-    const bounds = textItemBounds(item);
+    if (
+      !item ||
+      typeof item.str !== "string" ||
+      !item.str.trim()
+    ) {
+      continue;
+    }
+
+    const bounds = textItemBounds(
+      item,
+      viewport
+    );
+
     if (!bounds) continue;
 
     items.push({
+      index,
       text: item.str,
-      x: bounds.x,
-      y: bounds.y,
-      top: bounds.top,
+      bounds,
+      x: bounds.left,
+      y: bounds.top,
+      right: bounds.right,
       bottom: bounds.bottom,
-      width: bounds.width,
-      height: bounds.height
+      height: bounds.bottom - bounds.top
     });
   }
 
   items.sort((a, b) => {
-    if (Math.abs(a.y - b.y) > 3) return b.y - a.y;
+    const verticalDifference = a.y - b.y;
+
+    if (Math.abs(verticalDifference) > 3) {
+      return verticalDifference;
+    }
+
     return a.x - b.x;
   });
 
   const lines = [];
 
   for (const item of items) {
-    let line = lines.find(
-      candidate => Math.abs(candidate.y - item.y) <= 3
+    let line = lines.find(candidate =>
+      Math.abs(candidate.y - item.y) <=
+      Math.max(3, item.height * 0.45)
     );
 
     if (!line) {
       line = {
+        items: [],
         y: item.y,
-        top: item.top,
-        bottom: item.bottom,
-        items: []
+        left: item.x,
+        right: item.right,
+        top: item.y,
+        bottom: item.bottom
       };
+
       lines.push(line);
     }
 
     line.items.push(item);
-    line.top = Math.max(line.top, item.top);
-    line.bottom = Math.min(line.bottom, item.bottom);
-  }
 
-  for (const line of lines) {
-    line.items.sort((a, b) => a.x - b.x);
+    line.left = Math.min(
+      line.left,
+      item.x
+    );
 
-    let text = "";
-
-    for (let index = 0; index < line.items.length; index++) {
-      const item = line.items[index];
-      const previous = line.items[index - 1];
-
-      // PDF text items are often split at word boundaries. Use their
-      // horizontal positions to restore a missing space without
-      // inserting spaces inside words.
-      if (previous) {
-        const gap = item.x - (previous.x + previous.width);
-        const averageCharWidth =
-          previous.text.length > 0
-            ? previous.width / previous.text.length
-            : 3;
-
-        const needsSpace =
-          gap > Math.max(1.2, averageCharWidth * 0.18) &&
-          !/\s$/.test(text) &&
-          !/^[,.;:!?%)\]}]/.test(item.text);
-
-        if (needsSpace) text += " ";
-      }
-
-      item.lineStart = text.length;
-      text += item.text;
-      item.lineEnd = text.length;
-    }
-
-    line.text = text;
-    line.left = Math.min(...line.items.map(item => item.x));
     line.right = Math.max(
-      ...line.items.map(item => item.x + item.width)
+      line.right,
+      item.right
+    );
+
+    line.top = Math.min(
+      line.top,
+      item.y
+    );
+
+    line.bottom = Math.max(
+      line.bottom,
+      item.bottom
     );
   }
 
-  lines.sort((a, b) => b.y - a.y);
-  return lines.filter(line => line.text.length > 0);
+  for (const line of lines) {
+    line.items.sort(
+      (a, b) => a.x - b.x
+    );
+
+    line.text = "";
+
+    let previous = null;
+
+    for (const item of line.items) {
+      if (previous) {
+        const gap = item.x - previous.right;
+
+        if (
+          gap > 1.5 &&
+          !line.text.endsWith(" ")
+        ) {
+          line.text += " ";
+        }
+      }
+
+      line.text += item.text;
+      previous = item;
+    }
+
+    line.text = line.text.trim();
+  }
+
+  lines.sort((a, b) => a.top - b.top);
+
+  return lines;
 }
 
 /* =========================================================
-   10. BUILD PARAGRAPHS WITH CHARACTER OFFSETS
+   10. BUILD PDF PARAGRAPHS
 ========================================================= */
 
-function buildPdfParagraphs(textContent) {
-  const lines = buildPdfLines(textContent);
-  if (!lines.length) return [];
-
+function buildPdfParagraphs(lines) {
   const paragraphs = [];
-  let current = [];
 
-  function saveParagraph() {
-    if (!current.length) return;
-
-    let text = "";
-
-    for (let lineIndex = 0; lineIndex < current.length; lineIndex++) {
-      const line = current[lineIndex];
-      if (lineIndex > 0) text += " ";
-
-      line.paragraphStart = text.length;
-      text += line.text;
-      line.paragraphEnd = text.length;
-
-      // Map each PDF text item into the paragraph string. The line text
-      // can have inserted spaces, so calculate offsets from item geometry
-      // and the same spacing rule used by buildPdfLines.
-      let cursor = line.paragraphStart;
-
-      for (let itemIndex = 0; itemIndex < line.items.length; itemIndex++) {
-        const item = line.items[itemIndex];
-        const previous = line.items[itemIndex - 1];
-
-        if (previous) {
-          const gap = item.x - (previous.x + previous.width);
-          const averageCharWidth =
-            previous.text.length > 0
-              ? previous.width / previous.text.length
-              : 3;
-
-          const needsSpace =
-            gap > Math.max(1.2, averageCharWidth * 0.18) &&
-            cursor > line.paragraphStart &&
-            !/\s$/.test(text.slice(cursor - 1, cursor)) &&
-            !/^[,.;:!?%)\]}]/.test(item.text);
-
-          if (needsSpace) cursor += 1;
-        }
-
-        item.paragraphStart = cursor;
-        item.paragraphEnd = cursor + item.text.length;
-        item.paragraphIndex = paragraphs.length;
-        cursor = item.paragraphEnd;
-      }
-    }
-
-    if (text.trim()) {
-      paragraphs.push({
-        text,
-        top: Math.max(...current.map(line => line.top)),
-        bottom: Math.min(...current.map(line => line.bottom)),
-        left: Math.min(...current.map(line => line.left)),
-        right: Math.max(...current.map(line => line.right)),
-        lines: current.length,
-        lineItems: current
-      });
-    }
-
-    current = [];
-  }
+  let current = null;
 
   for (const line of lines) {
-    if (!current.length) {
-      current.push(line);
-      continue;
+    const lineHeight =
+      Math.max(8, line.bottom - line.top);
+
+    const gap = current
+      ? line.top - current.bottom
+      : 0;
+
+    const newParagraph =
+      !current ||
+      gap > lineHeight * 0.9 ||
+      line.left > current.left + 35;
+
+    if (newParagraph) {
+      current = {
+        lines: [],
+        text: "",
+        top: line.top,
+        bottom: line.bottom,
+        left: line.left,
+        right: line.right
+      };
+
+      paragraphs.push(current);
     }
 
-    const previous = current[current.length - 1];
-    const verticalGap = previous.y - line.y;
-    const previousHeight = Math.max(1, previous.top - previous.bottom);
-    const lineHeight = Math.max(1, line.top - line.bottom);
-    const typicalHeight = Math.max(previousHeight, lineHeight);
+    current.lines.push(line);
 
-    const paragraphBreak =
-      verticalGap > typicalHeight * 1.85 ||
-      verticalGap > 24;
+    current.bottom = Math.max(
+      current.bottom,
+      line.bottom
+    );
 
-    if (paragraphBreak) saveParagraph();
-    current.push(line);
+    current.left = Math.min(
+      current.left,
+      line.left
+    );
+
+    current.right = Math.max(
+      current.right,
+      line.right
+    );
   }
 
-  saveParagraph();
-  return paragraphs;
+  for (const paragraph of paragraphs) {
+    let text = "";
+
+    for (
+      let index = 0;
+      index < paragraph.lines.length;
+      index++
+    ) {
+      const line = paragraph.lines[index];
+
+      if (index > 0) {
+        const previous =
+          paragraph.lines[index - 1];
+
+        const gap =
+          line.top - previous.bottom;
+
+        if (gap > 8) {
+          text += "\n";
+        } else {
+          text += " ";
+        }
+      }
+
+      text += line.text;
+    }
+
+    paragraph.text = text.trim();
+  }
+
+  return paragraphs.filter(
+    paragraph => paragraph.text
+  );
 }
 
 /* =========================================================
-   10A. EXPAND HIGHLIGHTS TO COMPLETE SENTENCES
+   11. SENTENCE BOUNDARIES
 ========================================================= */
 
 function findSentenceBoundaries(text) {
   const boundaries = [];
-  const punctuation = /[.!?]+["'”’)\]]*(?=\s|$)/g;
-  const abbreviations = new Set([
-    "e.g", "i.e", "etc", "vs", "fig", "no", "approx",
-    "mr", "mrs", "ms", "dr", "prof", "inc", "Ltd".toLowerCase(),
-    "al", "et"
-  ]);
+
+  const regex =
+    /[.!?](?=(?:["')\]]*)\s|$)/g;
 
   let match;
 
-  while ((match = punctuation.exec(text)) !== null) {
-    const punctuationEnd = match.index + match[0].length;
-    const before = text.slice(0, match.index + 1);
-    const previousToken =
-      (before.match(/([A-Za-z]+)$/) || [])[1]?.toLowerCase() || "";
-
-    // Avoid splitting common abbreviations such as "e.g." and "et al."
-    if (abbreviations.has(previousToken)) continue;
-
-    let nextStart = punctuationEnd;
-    while (nextStart < text.length && /\s/.test(text[nextStart])) {
-      nextStart++;
-    }
-
+  while ((match = regex.exec(text)) !== null) {
     boundaries.push({
-      start: nextStart,
-      end: punctuationEnd
+      start: match.index + 1,
+      end: match.index + 1
     });
   }
 
   return boundaries;
 }
 
-function expandSelectionToSentences(paragraphText, selectionStart, selectionEnd) {
-  const safeStart = Math.max(0, Math.min(selectionStart, paragraphText.length));
-  const safeEnd = Math.max(safeStart, Math.min(selectionEnd, paragraphText.length));
-  const boundaries = findSentenceBoundaries(paragraphText);
+/* =========================================================
+   12. EXPAND SELECTION TO FULL SENTENCES
+========================================================= */
+
+function expandSelectionToSentences(
+  paragraphText,
+  selectionStart,
+  selectionEnd
+) {
+  const safeStart = Math.max(
+    0,
+    Math.min(
+      paragraphText.length,
+      selectionStart
+    )
+  );
+
+  const safeEnd = Math.max(
+    safeStart,
+    Math.min(
+      paragraphText.length,
+      selectionEnd
+    )
+  );
+
+  const boundaries =
+    findSentenceBoundaries(paragraphText);
 
   let start = 0;
   let end = paragraphText.length;
 
   for (const boundary of boundaries) {
-    if (boundary.end <= safeStart) start = boundary.start;
+    if (boundary.end <= safeStart) {
+      start = boundary.end;
+    }
+
     if (boundary.start >= safeEnd) {
       end = boundary.end;
       break;
     }
   }
+
+  const selectedText = paragraphText
+    .slice(start, end)
+    .trim();
 
   return {
     start: Math.max(0, start),
-    end: Math.min(paragraphText.length, end),
-    text: paragraphText.slice(start, end).trim()
+    end: Math.min(
+      paragraphText.length,
+      end
+    ),
+    text: selectedText
   };
 }
-    if (boundary.start >= safeEnd) {
-      end = boundary.end;
-      break;
-    }
-  }
 
-  // Trim only whitespace; retain the full sentence punctuation.
-  while (start < end && /\s/.test(paragraphText[start])) start++;
-  while (end > start && /\s/.test(paragraphText[end - 1])) end--;
-
-  return {
-    text: paragraphText.slice(start, end),
-    start,
-    end
-  };
-}
+/* =========================================================
+   13. PROTECT NON-PROSE CONTENT
+========================================================= */
 
 function isProtectedNonProse(text) {
   const value = String(text || "").trim();
+
   if (!value) return true;
 
-  // Equations and calculation steps should never be sent to a humanizer.
+  if (value.length < 3) return true;
+
+  const letters = (
+    value.match(/[a-zA-Z]/g) || []
+  ).length;
+
+  const digits = (
+    value.match(/[0-9]/g) || []
+  ).length;
+
+  const symbols = (
+    value.match(/[^a-zA-Z0-9\s]/g) || []
+  ).length;
+
+  const words = value.split(/\s+/).filter(Boolean);
+
   if (
-    /(?:\bPED\b|\bPES\b)\s*=/.test(value) ||
-    /(?:=|≤|≥|≈|−|×|÷)\s*[-+]?\d/.test(value) ||
-    /\b(?:Given information|Step\s*\d+|Calculation)\b/i.test(value)
+    digits > 0 &&
+    letters === 0
   ) {
     return true;
   }
 
-  // Short, label-like selections are likely table headings/cells.
-  const words = value.split(/\s+/).filter(Boolean);
-  const hasSentenceEnding = /[.!?]["'”’)\]]*$/.test(value);
+  if (
+    words.length <= 3 &&
+    symbols > letters
+  ) {
+    return true;
+  }
 
-  if (words.length <= 8 && value.length <= 80 && !hasSentenceEnding) {
+  if (
+    /^[\d\s.,%$€£₹+\-*/=()]+$/.test(value)
+  ) {
+    return true;
+  }
+
+  if (
+    /^(table|figure|equation|source|note)\s*\d*/i.test(value)
+  ) {
     return true;
   }
 
@@ -951,329 +937,254 @@ function isProtectedNonProse(text) {
 }
 
 /* =========================================================
-   11. GET PARAGRAPH CONTEXT
+   14. GET PARAGRAPH CONTEXT
 ========================================================= */
 
 function getParagraphContext(
-  highlightedItems,
-  paragraphs
+  paragraphs,
+  selectionBounds
 ) {
-  if (
-    !highlightedItems.length ||
-    !paragraphs.length
-  ) {
-    return {
-      context: "",
-      contextParagraphs: []
-    };
-  }
-
-  const selectionTop = Math.max(
-    ...highlightedItems.map(
-      item => item.top
-    )
-  );
-
-  const selectionBottom = Math.min(
-    ...highlightedItems.map(
-      item => item.bottom
-    )
-  );
-
-  const selectionLeft = Math.min(
-    ...highlightedItems.map(
-      item => item.x
-    )
-  );
-
-  const selectionRight = Math.max(
-    ...highlightedItems.map(
-      item => item.x + item.width
-    )
-  );
-
-  const selectedParagraphs =
-    paragraphs.filter(paragraph => {
-      const verticalOverlap =
-        paragraph.bottom <= selectionTop + 4 &&
-        paragraph.top >= selectionBottom - 4;
-
-      const horizontalOverlap =
-        paragraph.left < selectionRight + 8 &&
-        paragraph.right > selectionLeft - 8;
-
-      return (
-        verticalOverlap &&
-        horizontalOverlap
+  const matching = paragraphs.filter(
+    paragraph => {
+      return !(
+        paragraph.bottom < selectionBounds.top ||
+        paragraph.top > selectionBounds.bottom
       );
-    });
+    }
+  );
 
-  const contextParagraphs =
-    selectedParagraphs.map(
-      paragraph => paragraph.text
-    );
-
-  return {
-    context: contextParagraphs.join("\n\n"),
-    contextParagraphs,
-    paragraph: selectedParagraphs.length === 1
-      ? selectedParagraphs[0]
-      : null
-  };
+  return matching.map(paragraph => ({
+    text: paragraph.text,
+    top: paragraph.top,
+    bottom: paragraph.bottom
+  }));
 }
 
 /* =========================================================
-   12. GROUP HIGHLIGHTED ITEMS
+   15. GROUP HIGHLIGHTED ITEMS
 ========================================================= */
 
-function groupHighlightedItems(
-  items,
-  pageNumber,
-  paragraphs = []
-) {
+function groupHighlightedItems(items) {
   if (!items.length) return [];
 
   const sorted = [...items].sort((a, b) => {
-    if (Math.abs(a.y - b.y) > 3) return b.y - a.y;
-    return a.x - b.x;
+    const verticalDifference =
+      a.bounds.top - b.bounds.top;
+
+    if (Math.abs(verticalDifference) > 3) {
+      return verticalDifference;
+    }
+
+    return a.bounds.left - b.bounds.left;
   });
 
-  const passages = [];
-  let current = [];
-  let previousY = null;
-
-  function savePassage() {
-    if (!current.length) return;
-
-    const highlightedText = current
-      .map(item => item.text)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    if (highlightedText.length >= 20) {
-      const contextData = getParagraphContext(current, paragraphs);
-
-      let expanded = null;
-      if (contextData.paragraph) {
-        const matchedOffsets = [];
-
-        for (const highlighted of current) {
-          for (const line of contextData.paragraph.lineItems || []) {
-            for (const item of line.items || []) {
-              const sameText = item.text === highlighted.text;
-              const samePosition =
-                Math.abs(item.x - highlighted.x) < 2 &&
-                Math.abs(item.y - highlighted.y) < 3;
-
-              if (
-                sameText &&
-                samePosition &&
-                Number.isInteger(item.paragraphStart) &&
-                Number.isInteger(item.paragraphEnd)
-              ) {
-                matchedOffsets.push({
-                  start: item.paragraphStart,
-                  end: item.paragraphEnd
-                });
-              }
-            }
-          }
-        }
-
-        if (matchedOffsets.length) {
-          const selectionStart = Math.min(
-            ...matchedOffsets.map(item => item.start)
-          );
-          const selectionEnd = Math.max(
-            ...matchedOffsets.map(item => item.end)
-          );
-
-          expanded = expandSelectionToSentences(
-            contextData.paragraph.text,
-            selectionStart,
-            selectionEnd
-          );
-        }
-      }
-
-      const selectedText = expanded?.text || highlightedText;
-      const protectedContent = isProtectedNonProse(selectedText);
-
-      passages.push({
-        page: pageNumber,
-
-        // The raw Turnitin-highlighted fragment, retained for auditing.
-        highlightedText,
-
-        // The full sentence-to-sentence replacement selection.
-        text: selectedText,
-
-        selectionMode: expanded ? "full_sentence" : "highlight_only",
-        protected: protectedContent,
-        protectionReason: protectedContent ? "formula_or_table_content" : null,
-
-        // Context is supplied separately and is not itself replacement text.
-        context: contextData.context,
-        contextParagraphs: contextData.contextParagraphs
-      });
-    }
-
-    current = [];
-  }
+  const groups = [];
+  let current = null;
 
   for (const item of sorted) {
-    if (
-      previousY !== null &&
-      Math.abs(item.y - previousY) > 22
-    ) {
-      savePassage();
+    if (!current) {
+      current = {
+        items: [item],
+        top: item.bounds.top,
+        bottom: item.bounds.bottom,
+        left: item.bounds.left,
+        right: item.bounds.right
+      };
+
+      groups.push(current);
+      continue;
     }
 
-    current.push(item);
-    previousY = item.y;
+    const verticalGap =
+      item.bounds.top - current.bottom;
+
+    const sameGroup =
+      verticalGap <= 22 &&
+      item.bounds.left <= current.right + 80;
+
+    if (sameGroup) {
+      current.items.push(item);
+
+      current.top = Math.min(
+        current.top,
+        item.bounds.top
+      );
+
+      current.bottom = Math.max(
+        current.bottom,
+        item.bounds.bottom
+      );
+
+      current.left = Math.min(
+        current.left,
+        item.bounds.left
+      );
+
+      current.right = Math.max(
+        current.right,
+        item.bounds.right
+      );
+    } else {
+      current = {
+        items: [item],
+        top: item.bounds.top,
+        bottom: item.bounds.bottom,
+        left: item.bounds.left,
+        right: item.bounds.right
+      };
+
+      groups.push(current);
+    }
   }
 
-  savePassage();
-  return passages;
+  return groups;
 }
 
 /* =========================================================
-   13. MAIN PDF HIGHLIGHT DETECTOR
+   16. DETECT PDF HIGHLIGHTS
 ========================================================= */
 
-async function detectPdfHighlights(pdfBuffer) {
+async function detectPdfHighlights(buffer) {
   const loadingTask = getDocument({
-    data: new Uint8Array(pdfBuffer),
+    data: new Uint8Array(buffer),
     useSystemFonts: true,
-    isEvalSupported: false,
-    disableFontFace: true
+    isEvalSupported: false
   });
 
   const pdf = await loadingTask.promise;
 
-  const passages = [];
-  const diagnostics = [];
+  const results = [];
+
+  let passageCounter = 0;
 
   try {
-    console.log(
-      `[Studio] PDF pages: ${pdf.numPages}`
-    );
-
-    // Turnitin cover and overview are skipped.
-    // Assignment content starts on page 3.
     for (
-      let pageNumber = 3;
+      let pageNumber = 1;
       pageNumber <= pdf.numPages;
       pageNumber++
     ) {
-      const page = await pdf.getPage(
-        pageNumber
-      );
+      const page = await pdf.getPage(pageNumber);
 
-      const [
-        operatorList,
-        textContent
-      ] = await Promise.all([
-        page.getOperatorList(),
-        page.getTextContent()
-      ]);
+      const viewport = page.getViewport({
+        scale: 1
+      });
+
+      const operatorList =
+        await page.getOperatorList();
 
       const rectangles =
-        rectanglesFromOperatorList(
-          operatorList
-        );
-
-      console.log(
-        `[Studio] Page ${pageNumber}: ` +
-        `${rectangles.length} blue rectangles`
-      );
+        rectanglesFromOperatorList(operatorList);
 
       if (!rectangles.length) {
-        diagnostics.push({
-          page: pageNumber,
-          blueRectangles: 0,
-          highlightedItems: 0,
-          passages: 0
-        });
-
         continue;
       }
+
+      const textContent =
+        await page.getTextContent({
+          includeMarkedContent: false
+        });
 
       const highlightedItems =
         extractHighlightedText(
           textContent,
-          rectangles
+          rectangles,
+          viewport
         );
 
-      console.log(
-        `[Studio] Page ${pageNumber}: ` +
-        `${highlightedItems.length} highlighted text items`
-              );
+      if (!highlightedItems.length) {
+        continue;
+      }
 
-      const pageParagraphs =
-        buildPdfParagraphs(textContent);
+      const lines = buildPdfLines(
+        textContent,
+        viewport
+      );
 
-      const pagePassages =
-        groupHighlightedItems(
-          highlightedItems,
-          pageNumber,
-          pageParagraphs
-        );
+      const paragraphs =
+        buildPdfParagraphs(lines);
 
-      diagnostics.push({
-        page: pageNumber,
-        blueRectangles: rectangles.length,
-        highlightedItems:
-          highlightedItems.length,
-        paragraphs: pageParagraphs.length,
-        passages: pagePassages.length
-      });
+      const groups =
+        groupHighlightedItems(highlightedItems);
 
-      passages.push(...pagePassages);
+      for (const group of groups) {
+        const groupText = group.items
+          .map(item => item.text)
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim();
+
+        if (!groupText) continue;
+
+        const protectedContent =
+          isProtectedNonProse(groupText);
+
+        const paragraphContext =
+          getParagraphContext(
+            paragraphs,
+            group
+          );
+
+        const fullContext =
+          paragraphContext
+            .map(paragraph => paragraph.text)
+            .join("\n");
+
+        let selection = {
+          start: 0,
+          end: groupText.length,
+          text: groupText
+        };
+
+        if (!protectedContent) {
+          selection =
+            expandSelectionToSentences(
+              groupText,
+              0,
+              groupText.length
+            );
+        }
+
+        passageCounter++;
+
+        results.push({
+          id: `passage-${passageCounter}`,
+          page: pageNumber,
+          text: selection.text || groupText,
+          highlightedText: groupText,
+          context: fullContext || groupText,
+          bounds: {
+            top: group.top,
+            bottom: group.bottom,
+            left: group.left,
+            right: group.right
+          },
+          protected: protectedContent,
+          selectionMode: "highlight_only",
+          itemIndexes: group.items.map(
+            item => item.index
+          )
+        });
+      }
     }
   } finally {
     await pdf.destroy();
   }
 
-  /* REMOVE DUPLICATES */
-
-  const unique = [];
-  const seen = new Set();
-
-  for (const passage of passages) {
-    const normalizedText = passage.text
-      .toLowerCase()
-      .replace(/\s+/g, " ")
-      .trim();
-
-    const key =
-      `${passage.page}:${normalizedText}`;
-
-    if (
-      !normalizedText ||
-      seen.has(key)
-    ) {
-      continue;
-    }
-
-    seen.add(key);
-    unique.push(passage);
-  }
-
-  console.log(
-    `[Studio] Detection complete: ${unique.length} passages`,
-    diagnostics
-  );
-
   return {
-    passages: unique,
-    diagnostics
+    pageCount: pdf.numPages,
+    passages: results,
+    passageCount: results.length,
+    protectedCount: results.filter(
+      item => item.protected
+    ).length,
+    humanizableCount: results.filter(
+      item => !item.protected
+    ).length
   };
 }
 
 /* =========================================================
-   14. STUDIO METADATA
+   17. STUDIO METADATA
 ========================================================= */
 
 router.get(
@@ -1287,44 +1198,19 @@ router.get(
 
       if (!order) return;
 
-      res.set(
-        "Cache-Control",
-        "private, no-store"
-      );
-
-      return res.json({
-        orderId: String(order._id),
-
-        filename:
-          order.filename ||
-          "Original document.docx",
-
-        aiReportFilename:
-          order.aiReport.filename ||
-          "AI report.pdf",
-
-        status: order.status,
-
-        aiScore:
-          order.aiReport.percentage ??
-          order.ai ??
-          null,
-
-        similarityScore:
-          order.plagReport?.percentage ??
-          order.similarity ??
-          null,
-
-        documentUrl:
-          `/api/studio/${order._id}/document`,
-
-        reportUrl:
-          `/api/studio/${order._id}/ai-report`,
-
-        similarityReportAvailable:
-          Boolean(
-            order.plagReport?.storedName
-          )
+      res.json({
+        success: true,
+        order: {
+          id: String(order._id),
+          filename: order.filename || "document",
+          status: order.status,
+          createdAt: order.createdAt || null,
+          aiReport: {
+            available: Boolean(
+              order.aiReport?.storedName
+            )
+          }
+        }
       });
     } catch (error) {
       console.error(
@@ -1332,18 +1218,18 @@ router.get(
         error
       );
 
-      return res.status(500).json({
-        message: "Unable to load this report."
+      res.status(500).json({
+        message: "Unable to load Studio report."
       });
     }
   }
 );
 
 /* =========================================================
-   15. DETECT HIGHLIGHTS API
+   18. DETECT HIGHLIGHTS ROUTE
 ========================================================= */
 
-router.post(
+router.get(
   "/:orderId/detect-highlights",
   async (req, res) => {
     try {
@@ -1354,38 +1240,28 @@ router.post(
 
       if (!order) return;
 
-      console.log(
-        `[Studio] Detecting highlights for ${order._id}`
-      );
+      const reportUrl =
+        order.aiReport?.url ||
+        order.aiReport?.fileURL ||
+        order.aiReport?.downloadURL;
 
-      const pdfBuffer = await fetchStoredFile(
-        order.aiReport.storedName
-      );
+      if (!reportUrl) {
+        return res.status(404).json({
+          message:
+            "AI report PDF URL was not found."
+        });
+      }
 
-      const result =
-        await detectPdfHighlights(pdfBuffer);
+      const reportBuffer =
+        await fetchStoredFile(reportUrl);
 
-      console.log(
-        `[Studio] Detection complete: ` +
-        `${result.passages.length} passages`
-      );
+      const detected =
+        await detectPdfHighlights(reportBuffer);
 
-      res.set(
-        "Cache-Control",
-        "private, no-store"
-      );
-
-      return res.json({
+      res.json({
         success: true,
-
         orderId: String(order._id),
-
-        totalPassages:
-          result.passages.length,
-
-        passages: result.passages,
-
-        diagnostics: result.diagnostics
+        ...detected
       });
     } catch (error) {
       console.error(
@@ -1393,107 +1269,111 @@ router.post(
         error
       );
 
-      return res.status(500).json({
+      res.status(500).json({
         message:
-          "Unable to detect highlighted passages.",
-
-        detail:
-          process.env.NODE_ENV === "development"
-            ? error.message
-            : undefined
+          error.message ||
+          "Unable to detect AI highlights."
       });
     }
   }
 );
 
 /* =========================================================
-   16. DOCUMENT / AI REPORT PROXY
+   19. DOCUMENT / REPORT FILE PROXY
 ========================================================= */
 
-async function proxyFile(
-  req,
-  res,
-  field
-) {
-  try {
-    const order = await findOwnedOrder(
-      req,
-      res
-    );
+router.get(
+  "/:orderId/file/:type",
+  async (req, res) => {
+    try {
+      const order = await findOwnedOrder(
+        req,
+        res
+      );
 
-    if (!order) return;
+      if (!order) return;
 
-    const storedUrl =
-      field === "document"
-        ? order.fileURL
-        : order.aiReport?.storedName;
+      const type = String(
+        req.params.type || ""
+      ).toLowerCase();
 
-    if (!storedUrl) {
-      return res.status(404).json({
-        message: "File not found."
-      });
-    }
+      let fileUrl = null;
+      let filename = "document";
 
-    const buffer = await fetchStoredFile(
-      storedUrl
-    );
+      if (type === "document") {
+        fileUrl = order.fileURL;
 
-    const filename =
-      field === "document"
-        ? (
-            order.filename ||
-            "original-document.docx"
-          )
-        : (
-            order.aiReport.filename ||
-            "ai-report.pdf"
-          );
+        filename =
+          order.filename ||
+          "document.docx";
+      } else if (type === "ai-report") {
+        fileUrl =
+          order.aiReport?.url ||
+          order.aiReport?.fileURL ||
+          order.aiReport?.downloadURL;
 
-    const contentType =
-      field === "document"
-        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        : "application/pdf";
+        filename =
+          order.aiReport?.storedName ||
+          "ai-report.pdf";
+      } else {
+        return res.status(400).json({
+          message: "Unsupported file type."
+        });
+      }
 
-    res.set({
-      "Content-Type": contentType,
+      if (!fileUrl) {
+        return res.status(404).json({
+          message: "File not found."
+        });
+      }
 
-      "Content-Disposition":
-        `inline; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      const buffer =
+        await fetchStoredFile(fileUrl);
 
-      "Cache-Control": "private, no-store",
+      const isPdf =
+        filename.toLowerCase().endsWith(".pdf") ||
+        type === "ai-report";
 
-      "X-Content-Type-Options": "nosniff"
-    });
+      res.setHeader(
+        "Content-Type",
+        isPdf
+          ? "application/pdf"
+          : "application/octet-stream"
+      );
 
-    return res.send(buffer);
-  } catch (error) {
-    console.error(
-      `Studio ${field} proxy error:`,
-      error
-    );
+      res.setHeader(
+        "Content-Disposition",
+        `inline; filename="${filename.replace(/["\r\n]/g, "_")}"`
+      );
 
-    if (!res.headersSent) {
-      return res.status(500).json({
-        message: "Unable to retrieve this file."
+      res.setHeader(
+        "Content-Length",
+        buffer.length
+      );
+
+      res.setHeader(
+        "Cache-Control",
+        "private, no-store"
+      );
+
+      return res.send(buffer);
+    } catch (error) {
+      console.error(
+        "Studio file proxy error:",
+        error
+      );
+
+      res.status(500).json({
+        message:
+          error.message ||
+          "Unable to retrieve file."
       });
     }
   }
-}
-
-router.get(
-  "/:orderId/document",
-  (req, res) =>
-    proxyFile(req, res, "document")
-);
-
-router.get(
-  "/:orderId/ai-report",
-  (req, res) =>
-    proxyFile(req, res, "report")
 );
 
 /* =========================================================
-   17. EXPORT ROUTER
+   20. EXPORT ROUTER
 ========================================================= */
 
 export default router;
