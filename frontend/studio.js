@@ -163,7 +163,7 @@ async function detectHighlightedPassages(user) {
     `/api/studio/${encodeURIComponent(orderId)}/detect-highlights`,
     user,
     {
-      method: "POST"
+  method: "GET"
     }
   );
 
