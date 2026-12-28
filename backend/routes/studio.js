@@ -233,21 +233,114 @@ function getFillColor(fn, args) {
   return null;
 }
 
+function multiplyPdfMatrices(a, b) {
+  return [
+    a[0] * b[0] + a[2] * b[1],
+    a[1] * b[0] + a[3] * b[1],
+    a[0] * b[2] + a[2] * b[3],
+    a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4],
+    a[1] * b[4] + a[3] * b[5] + a[5]
+  ];
+}
+
+function transformPdfPoint(matrix, x, y) {
+  return {
+    x: matrix[0] * x + matrix[2] * y + matrix[4],
+    y: matrix[1] * x + matrix[3] * y + matrix[5]
+  };
+}
+
+function rectangleFromPoints(points) {
+  if (points.length < 4) return null;
+
+  const xs = points.map(p => p.x);
+  const ys = points.map(p => p.y);
+
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+
+  const width = maxX - minX;
+  const height = maxY - minY;
+
+  if (width < 1 || height < 1) return null;
+
+  // Confirm this is approximately a rectangular path.
+  const corners = new Set(
+    points.map(p =>
+      `${Math.round(p.x * 10) / 10},${Math.round(p.y * 10) / 10}`
+    )
+  );
+
+  if (corners.size !== 4) return null;
+
+  const tolerance = 1.5;
+
+  const isRectangle = points.every(p =>
+    (
+      Math.abs(p.x - minX) < tolerance ||
+      Math.abs(p.x - maxX) < tolerance
+    ) &&
+    (
+      Math.abs(p.y - minY) < tolerance ||
+      Math.abs(p.y - maxY) < tolerance
+    )
+  );
+
+  if (!isRectangle) return null;
+
+  return {
+    x: minX,
+    y: minY,
+    width,
+    height
+  };
+}
+
 function rectanglesFromOperatorList(operatorList) {
   const rectangles = [];
 
-  let fillColor = null;
-  let pendingRectangles = [];
-
   const fnArray = operatorList.fnArray || [];
   const argsArray = operatorList.argsArray || [];
+
+  let fillColor = null;
+
+  let matrix = [1, 0, 0, 1, 0, 0];
+  const matrixStack = [];
+
+  let pendingPaths = [];
 
   for (let i = 0; i < fnArray.length; i++) {
     const fn = fnArray[i];
     const args = argsArray[i] || [];
 
-    /* FILL COLOUR */
+    // Save and restore PDF graphics state.
+    if (fn === OPS.save) {
+      matrixStack.push([...matrix]);
+      continue;
+    }
 
+    if (fn === OPS.restore) {
+      if (matrixStack.length) {
+        matrix = matrixStack.pop();
+      }
+      continue;
+    }
+
+    // Track PDF transformation matrices.
+    if (fn === OPS.transform) {
+      if (args.length >= 6) {
+        matrix = multiplyPdfMatrices(
+          matrix,
+          Array.from(args).slice(0, 6)
+        );
+      }
+      continue;
+    }
+
+    // Track fill colour.
     if (
       fn === OPS.setFillRGBColor ||
       fn === OPS.setFillColor
@@ -256,56 +349,79 @@ function rectanglesFromOperatorList(operatorList) {
       continue;
     }
 
-    /* PATH CONSTRUCTION */
-
     if (fn === OPS.constructPath) {
       const operations = args[0];
       const coordinates = args[1];
 
-      pendingRectangles = [];
+      pendingPaths = [];
 
-      if (!operations || !coordinates) {
-        continue;
-      }
+      if (!operations || !coordinates) continue;
 
       let offset = 0;
+      let points = [];
+
+      const savePath = () => {
+        if (points.length >= 4) {
+          pendingPaths.push(points);
+        }
+        points = [];
+      };
 
       for (const operation of operations) {
-        if (operation === OPS.rectangle) {
-          const rectangle = rectangleFromPath(
-            Array.from(coordinates).slice(
-              offset,
-              offset + 4
-            )
+        if (operation === OPS.moveTo) {
+          if (points.length) savePath();
+
+          const point = transformPdfPoint(
+            matrix,
+            coordinates[offset],
+            coordinates[offset + 1]
           );
 
-          if (rectangle) {
-            pendingRectangles.push(rectangle);
-          }
+          points.push(point);
+          offset += 2;
+        } else if (operation === OPS.lineTo) {
+          const point = transformPdfPoint(
+            matrix,
+            coordinates[offset],
+            coordinates[offset + 1]
+          );
+
+          points.push(point);
+          offset += 2;
+        } else if (operation === OPS.rectangle) {
+          if (points.length) savePath();
+
+          const x = coordinates[offset];
+          const y = coordinates[offset + 1];
+          const w = coordinates[offset + 2];
+          const h = coordinates[offset + 3];
+
+          pendingPaths.push([
+            transformPdfPoint(matrix, x, y),
+            transformPdfPoint(matrix, x, y + h),
+            transformPdfPoint(matrix, x + w, y + h),
+            transformPdfPoint(matrix, x + w, y)
+          ]);
 
           offset += 4;
-        } else if (
-          operation === OPS.moveTo ||
-          operation === OPS.lineTo
-        ) {
-          offset += 2;
-        } else if (
-          operation === OPS.curveTo
-        ) {
+        } else if (operation === OPS.curveTo) {
           offset += 6;
         } else if (
           operation === OPS.curveTo2 ||
           operation === OPS.curveTo3
         ) {
           offset += 4;
+        } else if (operation === OPS.closePath) {
+          savePath();
         }
       }
+
+      if (points.length) savePath();
 
       continue;
     }
 
-    /* PATH FILL */
-
+    // Check filled paths.
     const isFillOperation =
       fn === OPS.fill ||
       fn === OPS.eoFill ||
@@ -314,26 +430,31 @@ function rectanglesFromOperatorList(operatorList) {
 
     if (isFillOperation) {
       if (isBlueColor(fillColor)) {
-        rectangles.push(...pendingRectangles);
+        for (const path of pendingPaths) {
+          const rectangle = rectangleFromPoints(path);
+
+          if (rectangle) {
+            rectangles.push(rectangle);
+          }
+        }
       }
 
-      pendingRectangles = [];
+      pendingPaths = [];
       continue;
     }
-
-    /* PATH RESET */
 
     if (
       fn === OPS.endPath ||
       fn === OPS.stroke ||
       fn === OPS.closePath
     ) {
-      pendingRectangles = [];
+      pendingPaths = [];
     }
   }
 
   return rectangles;
 }
+
 
 /* =========================================================
    PDF TEXT COORDINATES
