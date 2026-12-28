@@ -1223,12 +1223,11 @@ router.get(
           order.similarity ??
           null,
 
-        documentUrl:
-          `/api/studio/${order._id}/document`,
+      documentUrl:
+  `/api/studio/${order._id}/file/document`,
 
-        reportUrl:
-          `/api/studio/${order._id}/ai-report`,
-
+reportUrl:
+  `/api/studio/${order._id}/file/ai-report`,
         similarityReportAvailable:
           Boolean(order.plagReport?.storedName)
       });
