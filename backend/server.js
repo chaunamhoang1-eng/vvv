@@ -26,6 +26,7 @@ import userCallback from "./routes/originUserCallback.js";
 import purchaseHistoryRoute from "./routes/purchaseHistory.js";
 import referralRoutes from "./routes/referral.js";
 import humanizeRouter from "./routes/humanize.js";
+import studioRouter from "./routes/studio.js";
 
 // PUBLIC
 import authRoute from "./routes/auth.js";
@@ -629,6 +630,16 @@ app.use(
 app.use(
   "/api/humanize",
   humanizeRouter
+);
+
+/* ======================================================
+   REPORT HUMANIZER STUDIO API
+   FIREBASE AUTH REQUIRED (mounted above)
+====================================================== */
+
+app.use(
+  "/api/studio",
+  studioRouter
 );
 
 /* ======================================================
