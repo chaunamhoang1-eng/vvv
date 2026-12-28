@@ -46,6 +46,7 @@
 
       <aside class="report-sidebar">
         <div class="sidebar-heading"><span class="cyan-bar"></span> TURNITIN REPORT</div>
+        <button class="report-open-btn" id="openAiReportBtn" type="button" disabled>↗ Open original AI report PDF</button>
         <div class="score-grid">
           <div class="score-card"><div class="score-ring ai-ring"><strong id="aiScore">—</strong></div><span>AI writing</span></div>
           <div class="score-card"><div class="score-ring sim-ring"><strong id="similarityScore">—</strong></div><span>Similarity</span></div>
@@ -65,6 +66,7 @@
     </main>
   </div>
   <div class="studio-toast" id="studioToast" role="status"></div>
+  <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js"></script>
   <script type="module" src="/studio.js"></script>
 </body>
 </html>
