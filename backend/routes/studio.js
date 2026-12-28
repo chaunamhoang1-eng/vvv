@@ -1191,26 +1191,46 @@ router.get(
   "/:orderId",
   async (req, res) => {
     try {
-      const order = await findOwnedOrder(
-        req,
-        res
-      );
+      const order = await findOwnedOrder(req, res);
 
       if (!order) return;
 
-      res.json({
-        success: true,
-        order: {
-          id: String(order._id),
-          filename: order.filename || "document",
-          status: order.status,
-          createdAt: order.createdAt || null,
-          aiReport: {
-            available: Boolean(
-              order.aiReport?.storedName
-            )
-          }
-        }
+      res.set(
+        "Cache-Control",
+        "private, no-store"
+      );
+
+      return res.json({
+        orderId: String(order._id),
+
+        filename:
+          order.filename ||
+          "Original document.docx",
+
+        aiReportFilename:
+          order.aiReport?.filename ||
+          "AI report.pdf",
+
+        status: order.status,
+
+        aiScore:
+          order.aiReport?.percentage ??
+          order.ai ??
+          null,
+
+        similarityScore:
+          order.plagReport?.percentage ??
+          order.similarity ??
+          null,
+
+        documentUrl:
+          `/api/studio/${order._id}/document`,
+
+        reportUrl:
+          `/api/studio/${order._id}/ai-report`,
+
+        similarityReportAvailable:
+          Boolean(order.plagReport?.storedName)
       });
     } catch (error) {
       console.error(
@@ -1218,8 +1238,8 @@ router.get(
         error
       );
 
-      res.status(500).json({
-        message: "Unable to load Studio report."
+      return res.status(500).json({
+        message: "Unable to load this report."
       });
     }
   }
