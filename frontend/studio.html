@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090a0f" />
+  <title>PlagX Studio</title>
+  <link rel="stylesheet" href="/studio.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="studio-topbar">
+      <a class="back-link" href="/dashboard.html" aria-label="Back to dashboard"><span>←</span> Report</a>
+      <div class="top-divider"></div>
+      <div class="file-mark">▤</div>
+      <div class="file-meta">
+        <div class="file-name" id="documentName">Your report document</div>
+        <div class="file-subline"><span>PLAGX STUDIO</span><i>•</i><span id="documentWords">Waiting for document</span></div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="undoBtn" title="Undo" disabled>↶</button>
+        <button class="icon-btn" id="redoBtn" title="Redo" disabled>↷</button>
+        <button class="download-btn" id="downloadBtn" disabled>↓ <span>Download</span>⌄</button>
+        <button class="recheck-btn" id="recheckBtn" disabled>◉ Re-check</button>
+      </div>
+    </header>
+
+    <main class="studio-main">
+      <section class="document-workspace">
+        <div class="workspace-toolbar">
+          <div class="doc-status"><span class="status-dot"></span><span id="workspaceStatus">Preparing your document</span></div>
+          <div class="workspace-tools"><button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomValue">100%</span><button id="zoomIn" aria-label="Zoom in">+</button></div>
+        </div>
+        <div class="document-scroll" id="documentScroll">
+          <article class="document-page" id="documentPage">
+            <div class="empty-state" id="emptyState">
+              <div class="empty-icon">▤</div>
+              <h1>Preparing your document</h1>
+              <p>Your original DOCX will appear here. PlagX will identify the passages highlighted in your AI report.</p>
+              <div class="loading-line"><span></span></div>
+              <small id="loadMessage">Waiting for report details…</small>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <aside class="report-sidebar">
+        <div class="sidebar-heading"><span class="cyan-bar"></span> TURNITIN REPORT</div>
+        <div class="score-grid">
+          <div class="score-card"><div class="score-ring ai-ring"><strong id="aiScore">—</strong></div><span>AI writing</span></div>
+          <div class="score-card"><div class="score-ring sim-ring"><strong id="similarityScore">—</strong></div><span>Similarity</span></div>
+        </div>
+        <div class="report-tabs"><div class="report-tab active"><span class="cyan-dot"></span> AI writing <b id="flaggedCount">—</b></div><div class="report-tab"><span class="pink-dot"></span> Similarity <b>—</b></div></div>
+        <div class="analysis-summary"><span>✓</span><div><strong id="analysisTitle">AI report ready to analyse</strong><small id="analysisSubtitle">Flagged passages will appear here</small></div></div>
+        <div class="flagged-list-heading"><span>FLAGGED PASSAGES</span><span id="passageCount">0 passages</span></div>
+        <div class="flagged-list" id="flaggedList">
+          <div class="sidebar-empty">Passages detected in the AI report will be listed here.</div>
+        </div>
+        <div class="humanize-panel">
+          <button class="humanize-all-btn" id="humanizeAllBtn" disabled>✧ &nbsp; Humanize flagged paragraphs</button>
+          <div class="humanize-foot"><span id="selectedWords">0 words selected</span><span id="balanceInfo">Your balance</span></div>
+          <p>Your document formatting, images and references will be preserved when possible.</p>
+        </div>
+      </aside>
+    </main>
+  </div>
+  <div class="studio-toast" id="studioToast" role="status"></div>
+  <script type="module" src="/studio.js"></script>
+</body>
+</html>
