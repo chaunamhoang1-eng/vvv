@@ -145,3 +145,39 @@ body {
     overflow: visible;
   }
 }
+
+.flagged-passage {
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(92, 205, 225, 0.25);
+  border-radius: 10px;
+  background: rgba(92, 205, 225, 0.06);
+}
+
+.flagged-passage-heading {
+  color: #75d9e9;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.flagged-passage-text {
+  color: #d8dce5;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.flagged-passage small {
+  color: #8e96a8;
+}
+
+.flagged-passage.unmatched {
+  border-color: rgba(255, 180, 80, 0.35);
+}
+
+.plagx-flagged-paragraph {
+  background: rgba(75, 205, 225, 0.22) !important;
+  outline: 2px solid rgba(75, 205, 225, 0.55);
+  border-radius: 3px;
+}
