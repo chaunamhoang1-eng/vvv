@@ -1,10 +1,13 @@
 
 import express from "express";
-import { Readable } from "node:stream";
 import Order from "../models/Order.js";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const router = express.Router();
+
+/* =========================================================
+   ORDER ACCESS
+========================================================= */
 
 function isCompleted(order) {
   return ["completed", "complete", "success", "finished"].includes(
@@ -13,7 +16,9 @@ function isCompleted(order) {
 }
 
 function canAccess(order, user) {
-  if (!order || order.source === "api") return false;
+  if (!order || order.source === "api" || !user?.uid) {
+    return false;
+  }
 
   if (order.firebaseUid && order.firebaseUid === user.uid) {
     return true;
@@ -22,7 +27,8 @@ function canAccess(order, user) {
   return Boolean(
     !order.firebaseUid &&
     user.email &&
-    String(order.email || "").toLowerCase() === user.email.toLowerCase()
+    String(order.email || "").toLowerCase() ===
+      user.email.toLowerCase()
   );
 }
 
@@ -40,7 +46,8 @@ function approvedUrl(value) {
 
     return url.protocol === "https:" &&
       ALLOWED_FILE_HOSTS.some(
-        host => url.hostname === host ||
+        host =>
+          url.hostname === host ||
           url.hostname.endsWith(`.${host}`)
       )
       ? url
@@ -54,7 +61,10 @@ async function findOwnedOrder(req, res) {
   const order = await Order.findById(req.params.orderId).lean();
 
   if (!canAccess(order, req.firebaseUser)) {
-    res.status(404).json({ message: "Report not found." });
+    res.status(404).json({
+      message: "Report not found."
+    });
+
     return null;
   }
 
@@ -66,11 +76,16 @@ async function findOwnedOrder(req, res) {
     res.status(409).json({
       message: "This report is not ready for Studio yet."
     });
+
     return null;
   }
 
   return order;
 }
+
+/* =========================================================
+   SECURE FILE DOWNLOAD
+========================================================= */
 
 async function fetchStoredFile(value) {
   const url = approvedUrl(value);
@@ -84,29 +99,90 @@ async function fetchStoredFile(value) {
   });
 
   if (!response.ok || !response.body) {
-    throw new Error("Unable to retrieve stored report.");
+    throw new Error(
+      `Unable to retrieve stored file. HTTP ${response.status}`
+    );
   }
 
   if (!approvedUrl(response.url)) {
     await response.body.cancel();
-    throw new Error("File provider redirect was not allowed.");
+
+    throw new Error(
+      "File provider redirect was not allowed."
+    );
   }
 
   return Buffer.from(await response.arrayBuffer());
 }
 
-/* -----------------------------------------
-   PDF BLUE HIGHLIGHT DETECTION
------------------------------------------ */
+/* =========================================================
+   PDF COLOUR DETECTION
+========================================================= */
+
+function parsePdfColor(color) {
+  if (!color) return null;
+
+  // PDF.js may return a CSS colour string.
+  if (typeof color === "string") {
+    const hex = color.match(/^#?([0-9a-f]{6})$/i);
+
+    if (hex) {
+      const value = hex[1];
+
+      return [
+        parseInt(value.slice(0, 2), 16) / 255,
+        parseInt(value.slice(2, 4), 16) / 255,
+        parseInt(value.slice(4, 6), 16) / 255
+      ];
+    }
+
+    const rgb = color.match(
+      /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/
+    );
+
+    if (rgb) {
+      return [
+        Number(rgb[1]) / 255,
+        Number(rgb[2]) / 255,
+        Number(rgb[3]) / 255
+      ];
+    }
+
+    return null;
+  }
+
+  if (
+    Array.isArray(color) ||
+    ArrayBuffer.isView(color)
+  ) {
+    const values = Array.from(color)
+      .slice(0, 3)
+      .map(Number);
+
+    if (
+      values.length < 3 ||
+      !values.every(Number.isFinite)
+    ) {
+      return null;
+    }
+
+    if (Math.max(...values) > 1) {
+      return values.map(value => value / 255);
+    }
+
+    return values;
+  }
+
+  return null;
+}
 
 function isBlueColor(color) {
-  if (!color || color.length < 3) return false;
+  const parsed = parsePdfColor(color);
 
-  const [r, g, b] = color.map(Number);
+  if (!parsed) return false;
 
-  if (![r, g, b].every(Number.isFinite)) return false;
+  const [r, g, b] = parsed;
 
-  // Cyan / light blue Turnitin highlight colors.
   return (
     b > 0.55 &&
     g > 0.45 &&
@@ -116,16 +192,27 @@ function isBlueColor(color) {
   );
 }
 
-function rectangleFromPath(args) {
-  if (!args || args.length < 4) return null;
+/* =========================================================
+   PDF PATH / RECTANGLE DETECTION
+========================================================= */
 
-  const [x, y, width, height] = args;
-
-  if (![x, y, width, height].every(Number.isFinite)) {
+function rectangleFromPath(values) {
+  if (!values || values.length < 4) {
     return null;
   }
 
-  if (Math.abs(width) < 1 || Math.abs(height) < 1) {
+  const [x, y, width, height] = values;
+
+  if (
+    ![x, y, width, height].every(Number.isFinite)
+  ) {
+    return null;
+  }
+
+  if (
+    Math.abs(width) < 1 ||
+    Math.abs(height) < 1
+  ) {
     return null;
   }
 
@@ -135,6 +222,28 @@ function rectangleFromPath(args) {
     width: Math.abs(width),
     height: Math.abs(height)
   };
+}
+
+function getFillColor(fn, args) {
+  if (fn === OPS.setFillRGBColor) {
+    return args.slice(0, 3);
+  }
+
+  if (fn === OPS.setFillColor) {
+    // Handle common string or array representations.
+    if (
+      typeof args[0] === "string" ||
+      Array.isArray(args[0])
+    ) {
+      return args[0];
+    }
+
+    if (args.length >= 3) {
+      return args.slice(0, 3);
+    }
+  }
+
+  return null;
 }
 
 function rectanglesFromOperatorList(operatorList) {
@@ -150,16 +259,17 @@ function rectanglesFromOperatorList(operatorList) {
     const fn = fnArray[i];
     const args = argsArray[i] || [];
 
-    if (fn === OPS.setFillRGBColor) {
-      fillColor = args.slice(0, 3).map(Number);
+    /* FILL COLOUR */
+
+    if (
+      fn === OPS.setFillRGBColor ||
+      fn === OPS.setFillColor
+    ) {
+      fillColor = getFillColor(fn, args);
       continue;
     }
 
-    if (fn === OPS.setFillColor) {
-      // Other PDF color spaces are not interpreted here.
-      fillColor = null;
-      continue;
-    }
+    /* PATH CONSTRUCTION */
 
     if (fn === OPS.constructPath) {
       const operations = args[0];
@@ -167,14 +277,19 @@ function rectanglesFromOperatorList(operatorList) {
 
       pendingRectangles = [];
 
-      if (!operations || !coordinates) continue;
+      if (!operations || !coordinates) {
+        continue;
+      }
 
       let offset = 0;
 
       for (const operation of operations) {
         if (operation === OPS.rectangle) {
           const rectangle = rectangleFromPath(
-            Array.from(coordinates).slice(offset, offset + 4)
+            Array.from(coordinates).slice(
+              offset,
+              offset + 4
+            )
           );
 
           if (rectangle) {
@@ -187,16 +302,22 @@ function rectanglesFromOperatorList(operatorList) {
           operation === OPS.lineTo
         ) {
           offset += 2;
-        } else if (operation === OPS.curveTo) {
+        } else if (
+          operation === OPS.curveTo
+        ) {
           offset += 6;
-        } else if (operation === OPS.curveTo2 ||
-                   operation === OPS.curveTo3) {
+        } else if (
+          operation === OPS.curveTo2 ||
+          operation === OPS.curveTo3
+        ) {
           offset += 4;
         }
       }
 
       continue;
     }
+
+    /* PATH FILL */
 
     const isFillOperation =
       fn === OPS.fill ||
@@ -213,15 +334,8 @@ function rectanglesFromOperatorList(operatorList) {
       continue;
     }
 
-    if (
-      fn === OPS.setStrokeRGBColor ||
-      fn === OPS.setStrokeColor ||
-      fn === OPS.constructPath
-    ) {
-      continue;
-    }
+    /* PATH RESET */
 
-    // A new path or graphics operation can invalidate the pending path.
     if (
       fn === OPS.endPath ||
       fn === OPS.stroke ||
@@ -234,17 +348,34 @@ function rectanglesFromOperatorList(operatorList) {
   return rectangles;
 }
 
+/* =========================================================
+   PDF TEXT COORDINATES
+========================================================= */
+
 function textItemBounds(item) {
   const transform = item.transform;
 
-  if (!transform || transform.length < 6) return null;
+  if (!transform || transform.length < 6) {
+    return null;
+  }
 
   const x = transform[4];
   const y = transform[5];
-  const height = Math.abs(item.height || transform[3] || 10);
+
+  const height = Math.abs(
+    item.height || transform[3] || 10
+  );
+
   const width = Math.abs(item.width || 0);
 
-  if (!width || !height) return null;
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !width ||
+    !height
+  ) {
+    return null;
+  }
 
   return {
     x,
@@ -263,17 +394,27 @@ function intersects(a, b) {
   );
 }
 
+/* =========================================================
+   EXTRACT TEXT INSIDE BLUE REGIONS
+========================================================= */
+
 function extractHighlightedText(textContent, rectangles) {
   const matches = [];
 
   for (const item of textContent.items || []) {
-    if (!item.str || !item.str.trim()) continue;
+    if (!item.str || !item.str.trim()) {
+      continue;
+    }
 
     const bounds = textItemBounds(item);
 
     if (!bounds) continue;
 
-    if (rectangles.some(rect => intersects(bounds, rect))) {
+    const matched = rectangles.some(rect =>
+      intersects(bounds, rect)
+    );
+
+    if (matched) {
       matches.push({
         text: item.str.trim(),
         y: bounds.y,
@@ -282,22 +423,66 @@ function extractHighlightedText(textContent, rectangles) {
     }
   }
 
-  // PDF text items are returned in content order in most reports.
-  // Remove duplicate adjacent text items.
-  const unique = [];
-  const seen = new Set();
+  return matches;
+}
 
-  for (const item of matches) {
-    const key = item.text.replace(/\s+/g, " ").trim();
+/* =========================================================
+   GROUP TEXT INTO PASSAGES
+========================================================= */
 
-    if (!key || seen.has(key)) continue;
+function groupHighlightedItems(items, pageNumber) {
+  if (!items.length) return [];
 
-    seen.add(key);
-    unique.push(item);
+  const sorted = [...items].sort((a, b) => {
+    if (Math.abs(a.y - b.y) > 3) {
+      return b.y - a.y;
+    }
+
+    return a.x - b.x;
+  });
+
+  const passages = [];
+
+  let current = [];
+  let previousY = null;
+
+  function savePassage() {
+    const text = current
+      .map(item => item.text)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (text.length >= 20) {
+      passages.push({
+        page: pageNumber,
+        text
+      });
+    }
+
+    current = [];
   }
 
-  return unique;
+  for (const item of sorted) {
+    if (
+      previousY !== null &&
+      Math.abs(item.y - previousY) > 22
+    ) {
+      savePassage();
+    }
+
+    current.push(item);
+    previousY = item.y;
+  }
+
+  savePassage();
+
+  return passages;
 }
+
+/* =========================================================
+   MAIN PDF DETECTOR
+========================================================= */
 
 async function detectPdfHighlights(pdfBuffer) {
   const loadingTask = getDocument({
@@ -308,190 +493,240 @@ async function detectPdfHighlights(pdfBuffer) {
   });
 
   const pdf = await loadingTask.promise;
+
   const passages = [];
 
   try {
-    // First pages contain Turnitin cover and overview information.
-    // The submission content starts later in this report.
-    for (let pageNumber = 3; pageNumber <= pdf.numPages; pageNumber++) {
+    console.log(
+      `[Studio] PDF pages: ${pdf.numPages}`
+    );
+
+    // Skip the Turnitin cover and overview pages.
+    for (
+      let pageNumber = 3;
+      pageNumber <= pdf.numPages;
+      pageNumber++
+    ) {
       const page = await pdf.getPage(pageNumber);
 
-      const [operatorList, textContent] = await Promise.all([
-        page.getOperatorList(),
-        page.getTextContent()
-      ]);
+      const [operatorList, textContent] =
+        await Promise.all([
+          page.getOperatorList(),
+          page.getTextContent()
+        ]);
 
-      const rectangles = rectanglesFromOperatorList(operatorList);
+      const rectangles =
+        rectanglesFromOperatorList(operatorList);
 
-      if (!rectangles.length) continue;
-
-      const highlightedItems = extractHighlightedText(
-        textContent,
-        rectangles
+      console.log(
+        `[Studio] Page ${pageNumber}: ` +
+        `${rectangles.length} blue rectangles`
       );
 
-      if (!highlightedItems.length) continue;
-
-      // Group adjacent highlighted text items into passages.
-      let current = [];
-      let previousY = null;
-
-      function savePassage() {
-        const text = current
-          .map(item => item.text)
-          .join(" ")
-          .replace(/\s+/g, " ")
-          .trim();
-
-        if (text.length >= 20) {
-          passages.push({
-            page: pageNumber,
-            text
-          });
-        }
-
-        current = [];
+      if (!rectangles.length) {
+        continue;
       }
 
-      for (const item of highlightedItems) {
-        if (
-          previousY !== null &&
-          Math.abs(item.y - previousY) > 22
-        ) {
-          savePassage();
-        }
+      const highlightedItems =
+        extractHighlightedText(
+          textContent,
+          rectangles
+        );
 
-        current.push(item);
-        previousY = item.y;
-      }
+      console.log(
+        `[Studio] Page ${pageNumber}: ` +
+        `${highlightedItems.length} highlighted text items`
+      );
 
-      savePassage();
+      const pagePassages =
+        groupHighlightedItems(
+          highlightedItems,
+          pageNumber
+        );
+
+      passages.push(...pagePassages);
     }
   } finally {
     await pdf.destroy();
   }
 
-  // Remove duplicate passages.
-  const uniquePassages = [];
-  const seenPassages = new Set();
+  /* REMOVE DUPLICATES */
+
+  const unique = [];
+  const seen = new Set();
 
   for (const passage of passages) {
-    const key = passage.text.toLowerCase().replace(/\s+/g, " ");
+    const key = passage.text
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
 
-    if (seenPassages.has(key)) continue;
+    if (!key || seen.has(key)) {
+      continue;
+    }
 
-    seenPassages.add(key);
-    uniquePassages.push(passage);
+    seen.add(key);
+    unique.push(passage);
   }
 
-  return uniquePassages;
+  return unique;
 }
 
-/* -----------------------------------------
-   EXISTING STUDIO METADATA ROUTE
------------------------------------------ */
+/* =========================================================
+   STUDIO METADATA
+========================================================= */
 
 router.get("/:orderId", async (req, res) => {
   try {
     const order = await findOwnedOrder(req, res);
+
     if (!order) return;
 
     res.set("Cache-Control", "private, no-store");
 
     return res.json({
       orderId: String(order._id),
-      filename: order.filename || "Original document.docx",
-      aiReportFilename: order.aiReport.filename || "AI report.pdf",
+
+      filename:
+        order.filename || "Original document.docx",
+
+      aiReportFilename:
+        order.aiReport.filename || "AI report.pdf",
+
       status: order.status,
-      aiScore: order.aiReport.percentage ?? order.ai ?? null,
+
+      aiScore:
+        order.aiReport.percentage ??
+        order.ai ??
+        null,
+
       similarityScore:
-        order.plagReport?.percentage ?? order.similarity ?? null,
-      documentUrl: `/api/studio/${order._id}/document`,
-      reportUrl: `/api/studio/${order._id}/ai-report`,
-      similarityReportAvailable: Boolean(
-        order.plagReport?.storedName
-      )
+        order.plagReport?.percentage ??
+        order.similarity ??
+        null,
+
+      documentUrl:
+        `/api/studio/${order._id}/document`,
+
+      reportUrl:
+        `/api/studio/${order._id}/ai-report`,
+
+      similarityReportAvailable:
+        Boolean(order.plagReport?.storedName)
     });
   } catch (error) {
-    console.error("Studio metadata error:", error);
+    console.error(
+      "Studio metadata error:",
+      error
+    );
+
     return res.status(500).json({
       message: "Unable to load this report."
     });
   }
 });
 
-/* -----------------------------------------
-   NEW STEP 3 DETECTION ROUTE
------------------------------------------ */
+/* =========================================================
+   STEP 3 - DETECT HIGHLIGHTS
+========================================================= */
 
-router.post("/:orderId/detect-highlights", async (req, res) => {
-  try {
-    const order = await findOwnedOrder(req, res);
-    if (!order) return;
+router.post(
+  "/:orderId/detect-highlights",
+  async (req, res) => {
+    try {
+      const order = await findOwnedOrder(req, res);
 
-    const pdfBuffer = await fetchStoredFile(
-      order.aiReport.storedName
-    );
+      if (!order) return;
 
-    const passages = await detectPdfHighlights(pdfBuffer);
+      console.log(
+        `[Studio] Detecting highlights for ${order._id}`
+      );
 
-    res.set("Cache-Control", "private, no-store");
+      const pdfBuffer = await fetchStoredFile(
+        order.aiReport.storedName
+      );
 
-    return res.json({
-      success: true,
-      orderId: String(order._id),
-      totalPassages: passages.length,
-      passages
-    });
-  } catch (error) {
-    console.error("Studio highlight detection error:", error);
+      const passages =
+        await detectPdfHighlights(pdfBuffer);
 
-    return res.status(500).json({
-      message: "Unable to detect highlighted passages.",
-      detail: process.env.NODE_ENV === "development"
-        ? error.message
-        : undefined
-    });
+      console.log(
+        `[Studio] Detection complete: ${passages.length} passages`
+      );
+
+      res.set("Cache-Control", "private, no-store");
+
+      return res.json({
+        success: true,
+        orderId: String(order._id),
+        totalPassages: passages.length,
+        passages
+      });
+    } catch (error) {
+      console.error(
+        "Studio highlight detection error:",
+        error
+      );
+
+      return res.status(500).json({
+        message:
+          "Unable to detect highlighted passages.",
+
+        detail:
+          process.env.NODE_ENV === "development"
+            ? error.message
+            : undefined
+      });
+    }
   }
-});
+);
 
-/* -----------------------------------------
-   EXISTING FILE PROXY ROUTES
------------------------------------------ */
+/* =========================================================
+   DOCUMENT AND AI REPORT PROXY
+========================================================= */
 
 async function proxyFile(req, res, field) {
   try {
     const order = await findOwnedOrder(req, res);
+
     if (!order) return;
 
-    const storedUrl = field === "document"
-      ? order.fileURL
-      : order.aiReport?.storedName;
+    const storedUrl =
+      field === "document"
+        ? order.fileURL
+        : order.aiReport?.storedName;
 
     const buffer = await fetchStoredFile(storedUrl);
 
-    const filename = field === "document"
-      ? (order.filename || "original-document.docx")
-      : (order.aiReport.filename || "ai-report.pdf");
+    const filename =
+      field === "document"
+        ? order.filename || "original-document.docx"
+        : order.aiReport.filename || "ai-report.pdf";
 
-    const contentType = field === "document"
-      ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-      : "application/pdf";
+    const contentType =
+      field === "document"
+        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        : "application/pdf";
 
     res.set({
       "Content-Type": contentType,
+
       "Content-Disposition":
         `inline; filename*=UTF-8''${encodeURIComponent(filename)}`,
+
       "Cache-Control": "private, no-store",
+
       "X-Content-Type-Options": "nosniff"
     });
 
     return res.send(buffer);
   } catch (error) {
-    console.error(`Studio ${field} proxy error:`, error);
+    console.error(
+      `Studio ${field} proxy error:`,
+      error
+    );
 
     if (!res.headersSent) {
-      res.status(500).json({
+      return res.status(500).json({
         message: "Unable to retrieve this file."
       });
     }
