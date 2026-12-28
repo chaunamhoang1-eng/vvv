@@ -1260,9 +1260,10 @@ router.get(
       if (!order) return;
 
       const reportUrl =
-        order.aiReport?.url ||
-        order.aiReport?.fileURL ||
-        order.aiReport?.downloadURL;
+  order.aiReport?.storedName ||
+  order.aiReport?.url ||
+  order.aiReport?.fileURL ||
+  order.aiReport?.downloadURL;
 
       if (!reportUrl) {
         return res.status(404).json({
@@ -1327,9 +1328,10 @@ router.get(
           "document.docx";
       } else if (type === "ai-report") {
         fileUrl =
-          order.aiReport?.url ||
-          order.aiReport?.fileURL ||
-          order.aiReport?.downloadURL;
+  order.aiReport?.storedName ||
+  order.aiReport?.url ||
+  order.aiReport?.fileURL ||
+  order.aiReport?.downloadURL;
 
         filename =
           order.aiReport?.storedName ||
