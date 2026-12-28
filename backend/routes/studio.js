@@ -8,7 +8,7 @@ import {
 const router = express.Router();
 
 /* =========================================================
-   ORDER ACCESS
+   1. ORDER ACCESS
 ========================================================= */
 
 function isCompleted(order) {
@@ -64,7 +64,10 @@ function approvedUrl(value) {
         url.hostname.endsWith(`.${host}`)
     );
 
-    return url.protocol === "https:" && allowed
+    return (
+      url.protocol === "https:" &&
+      allowed
+    )
       ? url
       : null;
   } catch {
@@ -91,7 +94,8 @@ async function findOwnedOrder(req, res) {
     !order.aiReport?.storedName
   ) {
     res.status(409).json({
-      message: "This report is not ready for Studio yet."
+      message:
+        "This report is not ready for Studio yet."
     });
 
     return null;
@@ -101,7 +105,7 @@ async function findOwnedOrder(req, res) {
 }
 
 /* =========================================================
-   SECURE FILE DOWNLOAD
+   2. SECURE FILE DOWNLOAD
 ========================================================= */
 
 async function fetchStoredFile(value) {
@@ -123,7 +127,6 @@ async function fetchStoredFile(value) {
     );
   }
 
-  // Validate the final URL after redirects as well.
   if (!approvedUrl(response.url)) {
     await response.body.cancel();
 
@@ -138,7 +141,7 @@ async function fetchStoredFile(value) {
 }
 
 /* =========================================================
-   PDF COLOUR DETECTION
+   3. PDF COLOUR DETECTION
 ========================================================= */
 
 function parsePdfColor(color) {
@@ -190,7 +193,9 @@ function parsePdfColor(color) {
     }
 
     if (Math.max(...values) > 1) {
-      return values.map(value => value / 255);
+      return values.map(
+        value => value / 255
+      );
     }
 
     return values;
@@ -217,56 +222,85 @@ function isBlueColor(color) {
 }
 
 /* =========================================================
-   PDF PATH / RECTANGLE DETECTION
-
-   This uses the PDF.js operator list to detect filled
-   blue rectangles in the Turnitin AI report.
+   4. PDF MATRIX HELPERS
 ========================================================= */
 
-function rectangleFromPath(values) {
-  if (!values || values.length < 4) {
+function multiplyPdfMatrices(a, b) {
+  return [
+    a[0] * b[0] + a[2] * b[1],
+    a[1] * b[0] + a[3] * b[1],
+
+    a[0] * b[2] + a[2] * b[3],
+    a[1] * b[2] + a[3] * b[3],
+
+    a[0] * b[4] + a[2] * b[5] + a[4],
+    a[1] * b[4] + a[3] * b[5] + a[5]
+  ];
+}
+
+function transformPdfPoint(x, y, matrix) {
+  return {
+    x:
+      matrix[0] * x +
+      matrix[2] * y +
+      matrix[4],
+
+    y:
+      matrix[1] * x +
+      matrix[3] * y +
+      matrix[5]
+  };
+}
+
+function rectangleFromPoints(points) {
+  if (!points || points.length < 2) {
     return null;
   }
 
-  const [
-    x,
-    y,
-    width,
-    height
-  ] = values;
+  const xs = points.map(point => point.x);
+  const ys = points.map(point => point.y);
+
+  const left = Math.min(...xs);
+  const right = Math.max(...xs);
+  const bottom = Math.min(...ys);
+  const top = Math.max(...ys);
+
+  const width = right - left;
+  const height = top - bottom;
 
   if (
-    ![x, y, width, height].every(
-      Number.isFinite
-    )
-  ) {
-    return null;
-  }
-
-  if (
-    Math.abs(width) < 1 ||
-    Math.abs(height) < 1
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width < 2 ||
+    height < 1
   ) {
     return null;
   }
 
   return {
-    x: Math.min(x, x + width),
-    y: Math.min(y, y + height),
-    width: Math.abs(width),
-    height: Math.abs(height)
+    x: left,
+    y: bottom,
+    width,
+    height
   };
 }
 
-function getFillColor(fn, args) {
-  if (fn === OPS.setFillRGBColor) {
-    return args.slice(0, 3);
-  }
+/* =========================================================
+   5. PDF FILL COLOUR
+========================================================= */
 
-  if (fn === OPS.setFillColor) {
+function getFillColor(fn, args) {
+  if (
+    fn === OPS.setFillRGBColor ||
+    fn === OPS.setFillColor
+  ) {
+    if (typeof args[0] === "string") {
+      return args[0];
+    }
+
     if (
-      typeof args[0] === "string" ||
-      Array.isArray(args[0])
+      Array.isArray(args[0]) ||
+      ArrayBuffer.isView(args[0])
     ) {
       return args[0];
     }
@@ -279,14 +313,34 @@ function getFillColor(fn, args) {
   return null;
 }
 
+/* =========================================================
+   6. DETECT BLUE PDF RECTANGLES
+
+   Supports:
+   - rectangle paths
+   - moveTo / lineTo paths
+   - curve paths
+   - PDF transformations
+   - graphics save / restore
+========================================================= */
+
 function rectanglesFromOperatorList(operatorList) {
   const rectangles = [];
 
-  let fillColor = null;
-  let pendingRectangles = [];
-
   const fnArray = operatorList.fnArray || [];
   const argsArray = operatorList.argsArray || [];
+
+  let fillColor = null;
+
+  let matrix = [
+    1, 0,
+    0, 1,
+    0, 0
+  ];
+
+  const matrixStack = [];
+
+  let pendingPoints = [];
 
   for (
     let i = 0;
@@ -295,6 +349,52 @@ function rectanglesFromOperatorList(operatorList) {
   ) {
     const fn = fnArray[i];
     const args = argsArray[i] || [];
+
+    /* SAVE GRAPHICS STATE */
+
+    if (fn === OPS.save) {
+      matrixStack.push({
+        matrix: [...matrix],
+        fillColor
+      });
+
+      continue;
+    }
+
+    /* RESTORE GRAPHICS STATE */
+
+    if (fn === OPS.restore) {
+      const previous = matrixStack.pop();
+
+      if (previous) {
+        matrix = previous.matrix;
+        fillColor = previous.fillColor;
+      }
+
+      continue;
+    }
+
+    /* TRANSFORMATION */
+
+    if (
+      fn === OPS.transform &&
+      args.length >= 6
+    ) {
+      const nextMatrix = args
+        .slice(0, 6)
+        .map(Number);
+
+      if (
+        nextMatrix.every(Number.isFinite)
+      ) {
+        matrix = multiplyPdfMatrices(
+          matrix,
+          nextMatrix
+        );
+      }
+
+      continue;
+    }
 
     /* FILL COLOUR */
 
@@ -306,58 +406,121 @@ function rectanglesFromOperatorList(operatorList) {
       continue;
     }
 
-    /* PATH CONSTRUCTION */
+    /* CONSTRUCT PATH */
 
     if (fn === OPS.constructPath) {
       const operations = args[0];
       const coordinates = args[1];
 
-      pendingRectangles = [];
+      pendingPoints = [];
 
-      if (!operations || !coordinates) {
+      if (
+        !operations ||
+        !coordinates
+      ) {
         continue;
       }
 
+      const values = Array.from(coordinates);
+
       let offset = 0;
 
-      const coordinateArray =
-        Array.from(coordinates);
+      function addPoint(x, y) {
+        if (
+          !Number.isFinite(x) ||
+          !Number.isFinite(y)
+        ) {
+          return;
+        }
+
+        pendingPoints.push(
+          transformPdfPoint(
+            x,
+            y,
+            matrix
+          )
+        );
+      }
 
       for (const operation of operations) {
-        if (operation === OPS.rectangle) {
-          const rectangle = rectangleFromPath(
-            coordinateArray.slice(
-              offset,
-              offset + 4
-            )
-          );
 
-          if (rectangle) {
-            pendingRectangles.push(rectangle);
-          }
+        /* RECTANGLE */
+
+        if (operation === OPS.rectangle) {
+          const x = Number(values[offset]);
+          const y = Number(values[offset + 1]);
+          const width = Number(values[offset + 2]);
+          const height = Number(values[offset + 3]);
+
+          addPoint(x, y);
+          addPoint(x + width, y);
+          addPoint(x + width, y + height);
+          addPoint(x, y + height);
 
           offset += 4;
-        } else if (
-          operation === OPS.moveTo ||
-          operation === OPS.lineTo
-        ) {
+          continue;
+        }
+
+        /* MOVE TO */
+
+        if (operation === OPS.moveTo) {
+          addPoint(
+            Number(values[offset]),
+            Number(values[offset + 1])
+          );
+
           offset += 2;
-        } else if (
-          operation === OPS.curveTo
-        ) {
+          continue;
+        }
+
+        /* LINE TO */
+
+        if (operation === OPS.lineTo) {
+          addPoint(
+            Number(values[offset]),
+            Number(values[offset + 1])
+          );
+
+          offset += 2;
+          continue;
+        }
+
+        /* CURVE TO */
+
+        if (operation === OPS.curveTo) {
+          for (let j = 0; j < 6; j += 2) {
+            addPoint(
+              Number(values[offset + j]),
+              Number(values[offset + j + 1])
+            );
+          }
+
           offset += 6;
-        } else if (
+          continue;
+        }
+
+        /* CURVE TO 2 / CURVE TO 3 */
+
+        if (
           operation === OPS.curveTo2 ||
           operation === OPS.curveTo3
         ) {
+          for (let j = 0; j < 4; j += 2) {
+            addPoint(
+              Number(values[offset + j]),
+              Number(values[offset + j + 1])
+            );
+          }
+
           offset += 4;
+          continue;
         }
       }
 
       continue;
     }
 
-    /* PATH FILL */
+    /* FILL PATH */
 
     const isFillOperation =
       fn === OPS.fill ||
@@ -366,24 +529,32 @@ function rectanglesFromOperatorList(operatorList) {
       fn === OPS.eoFillStroke;
 
     if (isFillOperation) {
-      if (isBlueColor(fillColor)) {
-        rectangles.push(
-          ...pendingRectangles
-        );
+      if (
+        isBlueColor(fillColor) &&
+        pendingPoints.length >= 2
+      ) {
+        const rectangle =
+          rectangleFromPoints(
+            pendingPoints
+          );
+
+        if (rectangle) {
+          rectangles.push(rectangle);
+        }
       }
 
-      pendingRectangles = [];
+      pendingPoints = [];
       continue;
     }
 
-    /* PATH RESET */
+    /* RESET PATH */
 
     if (
       fn === OPS.endPath ||
       fn === OPS.stroke ||
       fn === OPS.closePath
     ) {
-      pendingRectangles = [];
+      pendingPoints = [];
     }
   }
 
@@ -391,7 +562,7 @@ function rectanglesFromOperatorList(operatorList) {
 }
 
 /* =========================================================
-   PDF TEXT COORDINATES
+   7. PDF TEXT COORDINATES
 ========================================================= */
 
 function textItemBounds(item) {
@@ -446,7 +617,7 @@ function intersects(a, b) {
 }
 
 /* =========================================================
-   EXTRACT TEXT INSIDE BLUE REGIONS
+   8. EXTRACT HIGHLIGHTED TEXT
 ========================================================= */
 
 function extractHighlightedText(
@@ -491,11 +662,7 @@ function extractHighlightedText(
 }
 
 /* =========================================================
-   BUILD FULL PAGE TEXT LINES
-
-   This is used only to provide paragraph context to
-   the humanizer. It does not expand the selected
-   highlighted text.
+   9. BUILD PDF TEXT LINES
 ========================================================= */
 
 function buildPdfLines(textContent) {
@@ -526,8 +693,6 @@ function buildPdfLines(textContent) {
     });
   }
 
-  // PDF coordinates have a bottom-left origin.
-  // Higher y values appear higher on the page.
   items.sort((a, b) => {
     if (Math.abs(a.y - b.y) > 3) {
       return b.y - a.y;
@@ -541,9 +706,7 @@ function buildPdfLines(textContent) {
   for (const item of items) {
     let line = lines.find(
       candidate =>
-        Math.abs(
-          candidate.y - item.y
-        ) <= 3
+        Math.abs(candidate.y - item.y) <= 3
     );
 
     if (!line) {
@@ -592,7 +755,9 @@ function buildPdfLines(textContent) {
     );
   }
 
-  lines.sort((a, b) => b.y - a.y);
+  lines.sort(
+    (a, b) => b.y - a.y
+  );
 
   return lines.filter(
     line => line.text.length > 0
@@ -600,10 +765,7 @@ function buildPdfLines(textContent) {
 }
 
 /* =========================================================
-   BUILD PARAGRAPHS FROM PAGE LINES
-
-   Paragraph grouping is approximate because a PDF
-   does not store Word paragraph boundaries.
+   10. BUILD PARAGRAPHS
 ========================================================= */
 
 function buildPdfParagraphs(textContent) {
@@ -681,8 +843,6 @@ function buildPdfParagraphs(textContent) {
         lineHeight
       );
 
-    // A larger vertical gap usually indicates
-    // a new paragraph or a separate content block.
     const paragraphBreak =
       verticalGap > typicalHeight * 1.85 ||
       verticalGap > 24;
@@ -700,12 +860,7 @@ function buildPdfParagraphs(textContent) {
 }
 
 /* =========================================================
-   GET CONTEXT FOR A HIGHLIGHTED SELECTION
-
-   Important:
-   - passage.text is only the blue-highlighted text.
-   - passage.context is the surrounding paragraph text.
-   - context must not be substituted for passage.text.
+   11. GET PARAGRAPH CONTEXT
 ========================================================= */
 
 function getParagraphContext(
@@ -746,8 +901,8 @@ function getParagraphContext(
     )
   );
 
-  const selectedParagraphs = paragraphs.filter(
-    paragraph => {
+  const selectedParagraphs =
+    paragraphs.filter(paragraph => {
       const verticalOverlap =
         paragraph.bottom <= selectionTop + 4 &&
         paragraph.top >= selectionBottom - 4;
@@ -760,8 +915,7 @@ function getParagraphContext(
         verticalOverlap &&
         horizontalOverlap
       );
-    }
-  );
+    });
 
   const contextParagraphs =
     selectedParagraphs.map(
@@ -775,7 +929,7 @@ function getParagraphContext(
 }
 
 /* =========================================================
-   GROUP HIGHLIGHTED ITEMS INTO PASSAGES
+   12. GROUP HIGHLIGHTED ITEMS
 ========================================================= */
 
 function groupHighlightedItems(
@@ -819,10 +973,10 @@ function groupHighlightedItems(
       passages.push({
         page: pageNumber,
 
-        // Exact text detected inside blue regions.
+        // Only selected highlighted text.
         text,
 
-        // Surrounding paragraph for semantic context.
+        // Context is separate from replacement text.
         context: contextData.context,
 
         contextParagraphs:
@@ -851,7 +1005,7 @@ function groupHighlightedItems(
 }
 
 /* =========================================================
-   MAIN PDF DETECTOR
+   13. MAIN PDF HIGHLIGHT DETECTOR
 ========================================================= */
 
 async function detectPdfHighlights(pdfBuffer) {
@@ -872,8 +1026,8 @@ async function detectPdfHighlights(pdfBuffer) {
       `[Studio] PDF pages: ${pdf.numPages}`
     );
 
-    // Skip Turnitin cover and AI overview pages.
-    // Assignment content begins on page 3.
+    // Turnitin cover and overview are skipped.
+    // Assignment content starts on page 3.
     for (
       let pageNumber = 3;
       pageNumber <= pdf.numPages;
@@ -923,7 +1077,6 @@ async function detectPdfHighlights(pdfBuffer) {
         `${highlightedItems.length} highlighted text items`
       );
 
-      // Build page paragraphs for context.
       const pageParagraphs =
         buildPdfParagraphs(textContent);
 
@@ -949,9 +1102,7 @@ async function detectPdfHighlights(pdfBuffer) {
     await pdf.destroy();
   }
 
-  /* REMOVE DUPLICATES
-     Keep identical text on different pages separate.
-  */
+  /* REMOVE DUPLICATES */
 
   const unique = [];
   const seen = new Set();
@@ -988,7 +1139,7 @@ async function detectPdfHighlights(pdfBuffer) {
 }
 
 /* =========================================================
-   STUDIO METADATA
+   14. STUDIO METADATA
 ========================================================= */
 
 router.get(
@@ -1055,7 +1206,7 @@ router.get(
 );
 
 /* =========================================================
-   DETECT BLUE HIGHLIGHTED PASSAGES
+   15. DETECT HIGHLIGHTS API
 ========================================================= */
 
 router.post(
@@ -1122,7 +1273,7 @@ router.post(
 );
 
 /* =========================================================
-   DOCUMENT AND AI REPORT PROXY
+   16. DOCUMENT / AI REPORT PROXY
 ========================================================= */
 
 async function proxyFile(
@@ -1208,7 +1359,7 @@ router.get(
 );
 
 /* =========================================================
-   EXPORT ROUTER
+   17. EXPORT ROUTER
 ========================================================= */
 
 export default router;
