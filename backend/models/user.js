@@ -3,36 +3,52 @@ import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
   {
+    // ==========================================
+    // BASIC ACCOUNT DETAILS
+    // ==========================================
+
     email: {
       type: String,
       required: true,
       unique: true,
       lowercase: true,
-      trim: true
+      trim: true,
+      index: true
     },
 
-    // Password required ONLY for non-Firebase users
+    username: {
+      type: String,
+      trim: true,
+      default: null
+    },
+
     password: {
       type: String,
       required: function () {
         return !this.firebaseUid;
-      }
+      },
+      default: undefined
     },
 
-    // Firebase UID
+    // ==========================================
+    // FIREBASE AUTHENTICATION
+    // ==========================================
+
     firebaseUid: {
       type: String,
-      index: true,
-      default: null
+      default: null,
+      index: true
     },
 
-    // Email / OTP verification
     isVerified: {
       type: Boolean,
       default: true
     },
 
-    // OTP security fields
+    // ==========================================
+    // EMAIL OTP VERIFICATION
+    // ==========================================
+
     otpHash: {
       type: String,
       default: null
@@ -45,7 +61,8 @@ const userSchema = new mongoose.Schema(
 
     otpAttempts: {
       type: Number,
-      default: 0
+      default: 0,
+      min: 0
     },
 
     otpLastSent: {
@@ -53,7 +70,10 @@ const userSchema = new mongoose.Schema(
       default: null
     },
 
-    // Reset password token
+    // ==========================================
+    // PASSWORD RESET
+    // ==========================================
+
     resetToken: {
       type: String,
       default: null
@@ -64,62 +84,90 @@ const userSchema = new mongoose.Schema(
       default: null
     },
 
-    /* ================= PURCHASE LOGIC ================= */
+    // ==========================================
+    // PLAGX CREDITS / PURCHASES
+    // ==========================================
 
     hasPurchased: {
       type: Boolean,
       default: false
     },
 
-    // Existing plagiarism checker credits — unchanged
     credits: {
       type: Number,
-      default: 0
+      default: 0,
+      min: 0
     },
 
-    // NEW: Separate Humanizer credits
-   humanizerBalance: {
-  type: Number,
-  default: 0,
-  min: 0
-},
+    purchasedAt: {
+      type: Date,
+      default: null
+    },
 
-    /* ================= REFERRAL LOGIC ================= */
+    // ==========================================
+    // HUMANIZER BALANCE
+    // ==========================================
 
-    // Unique referral code for this user
+    humanizerBalance: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+
+    // ==========================================
+    // REFERRAL SYSTEM
+    // ==========================================
+
     referralCode: {
       type: String,
       unique: true,
       sparse: true,
       uppercase: true,
       trim: true,
-      default: null
+      default: undefined
     },
 
-    // User who referred this account
     referredBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null
     },
 
-    // Track whether this user has already earned
-    // the referral reward
-    referralRewarded: {
-      type: Boolean,
-      default: false
+    // ==========================================
+    // REFERRAL REWARD TRACKING
+    // ==========================================
+
+    referralCount: {
+      type: Number,
+      default: 0,
+      min: 0
     },
 
-    // Total referral rewards earned
     referralRewards: {
       type: Number,
-      default: 0
+      default: 0,
+      min: 0
     }
   },
   {
-    timestamps: true
+    timestamps: true,
+    versionKey: false
   }
 );
 
-export default mongoose.model("User", userSchema);
+// ==========================================
+// INDEXES
+// ==========================================
 
+userSchema.index({ firebaseUid: 1 });
+userSchema.index({ referredBy: 1 });
+
+// ==========================================
+// EXPORT MODEL
+// ==========================================
+
+const User =
+  mongoose.models.User ||
+  mongoose.model("User", userSchema);
+
+export default User;
