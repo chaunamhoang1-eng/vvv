@@ -1,12 +1,13 @@
 
 import mongoose from "mongoose";
 
-// Report exclusion settings
+// Report exclusion and source settings
 const exclusionsSchema = new mongoose.Schema(
   {
+    // Content exclusions
     bibliography: {
       type: Boolean,
-      default: true
+      default: false
     },
 
     quotes: {
@@ -29,7 +30,30 @@ const exclusionsSchema = new mongoose.Schema(
       default: false
     },
 
+    // Sources checked
+    check_internet: {
+      type: Boolean,
+      default: true
+    },
+
+    check_publications: {
+      type: Boolean,
+      default: true
+    },
+
+    check_student_papers: {
+      type: Boolean,
+      default: false
+    },
+
+    // Size thresholds
     min_match_words: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+
+    min_source_words: {
       type: Number,
       default: 0,
       min: 0
@@ -72,7 +96,7 @@ const orderSchema = new mongoose.Schema({
     required: true
   },
 
-  // Report exclusion settings selected during upload.
+  // Report settings selected during upload.
   exclusions: {
     type: exclusionsSchema,
     default: () => ({})
@@ -139,7 +163,6 @@ const orderSchema = new mongoose.Schema({
     default: false
   },
 
-  // Website upload reserves the credit in routes/upload.js.
   creditDeducted: {
     type: Boolean,
     default: false
@@ -150,7 +173,7 @@ const orderSchema = new mongoose.Schema({
     default: 0
   },
 
-  // EliteWorks reconciliation fields (website orders only).
+  // EliteWorks reconciliation fields.
   providerCheckId: {
     type: String,
     default: null,
