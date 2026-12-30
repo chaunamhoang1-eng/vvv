@@ -898,6 +898,40 @@ document.addEventListener("visibilitychange", () => {
    FILE INPUT AND DRAG & DROP
 ========================================================= */
 
+/* =========================================================
+   REPORT SETTINGS
+========================================================= */
+
+function getReportSettings() {
+  const getChecked = id =>
+    document.getElementById(id)?.checked ?? false;
+
+  const getNumber = id => {
+    const value = Number(document.getElementById(id)?.value ?? 0);
+    return Number.isFinite(value) && value >= 0 ? value : 0;
+  };
+
+  return {
+    bibliography: getChecked("excludeBibliography"),
+    quotes: getChecked("excludeQuotes"),
+    citations: getChecked("excludeCitations"),
+
+    abstract: getChecked("excludeAbstract"),
+    methods: getChecked("excludeMethods"),
+
+    check_internet: getChecked("checkInternet"),
+    check_publications: getChecked("checkPublications"),
+    check_student_papers: false,
+
+    min_match_words: getNumber("minMatchWords"),
+    min_source_words: getNumber("minSourceWords"),
+    min_source_percent: Math.min(
+      100,
+      getNumber("minSourcePercent")
+    )
+  };
+}
+
 function initUpload() {
   const form = $("uploadForm");
   const fileInput = $("fileInput");
@@ -985,14 +1019,26 @@ function initUpload() {
     }
 
     try {
-      const formData = new FormData();
+     
+const formData = new FormData();
 
-      formData.append("file", file);
+formData.append("file", file);
 
-      const result = await apiFetch(API.upload, {
-        method: "POST",
-        body: formData
-      });
+// Include selected report settings.
+const exclusions = getReportSettings();
+
+formData.append(
+  "exclusions",
+  JSON.stringify(exclusions)
+);
+
+console.log("PLAGX REPORT SETTINGS:", exclusions);
+
+const result = await apiFetch(API.upload, {
+  method: "POST",
+  body: formData
+});
+
 
       console.log("PLAGX UPLOAD RESPONSE:", result);
 
