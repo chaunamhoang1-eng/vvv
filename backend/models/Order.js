@@ -1,4 +1,49 @@
+
 import mongoose from "mongoose";
+
+// Report exclusion settings
+const exclusionsSchema = new mongoose.Schema(
+  {
+    bibliography: {
+      type: Boolean,
+      default: true
+    },
+
+    quotes: {
+      type: Boolean,
+      default: false
+    },
+
+    citations: {
+      type: Boolean,
+      default: false
+    },
+
+    abstract: {
+      type: Boolean,
+      default: false
+    },
+
+    methods: {
+      type: Boolean,
+      default: false
+    },
+
+    min_match_words: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+
+    min_source_percent: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100
+    }
+  },
+  { _id: false }
+);
 
 const orderSchema = new mongoose.Schema({
   firebaseUid: {
@@ -25,6 +70,12 @@ const orderSchema = new mongoose.Schema({
   fileURL: {
     type: String,
     required: true
+  },
+
+  // Report exclusion settings selected during upload.
+  exclusions: {
+    type: exclusionsSchema,
+    default: () => ({})
   },
 
   aiReport: {
