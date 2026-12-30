@@ -2,6 +2,7 @@
 import express from "express";
 import multer from "multer";
 import { UTApi, UTFile } from "uploadthing/server";
+import crypto from "node:crypto";
 
 import { sendOrderToDiscord } from "../utils/discordWebhook.js";
 import Order from "../models/Order.js";
@@ -10,50 +11,123 @@ import User from "../models/user.js";
 console.log("✅ upload.js loaded");
 
 /* ================= UPLOADTHING ================= */
-import crypto from "node:crypto";
 
 if (!globalThis.crypto) {
   globalThis.crypto = crypto;
 }
-const utapi = new UTApi();
 
+const utapi = new UTApi();
 const router = express.Router();
 
-/* ================= MULTER (MEMORY STORAGE) ================= */
+/* ================= FILE CONFIGURATION ================= */
+
+const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
+
+const allowedFileTypes = {
+  ".pdf": [
+    "application/pdf",
+    "application/x-pdf"
+  ],
+
+  ".doc": [
+    "application/msword",
+    "application/vnd.ms-word"
+  ],
+
+  ".docx": [
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ],
+
+  ".txt": [
+    "text/plain"
+  ]
+};
+
+/* ================= MULTER ================= */
 
 const upload = multer({
   storage: multer.memoryStorage(),
+
   limits: {
-    fileSize: 20 * 1024 * 1024
+    fileSize: MAX_FILE_SIZE,
+    files: 1
+  },
+
+  fileFilter: (req, file, cb) => {
+    const filename = file.originalname.toLowerCase();
+    const extension = filename.slice(filename.lastIndexOf("."));
+
+    const allowedMimes = allowedFileTypes[extension];
+
+    if (!allowedMimes || !allowedMimes.includes(file.mimetype)) {
+      return cb(
+        new Error(
+          "Only PDF, DOC, DOCX and TXT files are allowed."
+        )
+      );
+    }
+
+    cb(null, true);
   }
 });
 
 /* ================= TEST ROUTE ================= */
 
-router.get("/upload-test", (_, res) => {
+router.get("/upload-test", (req, res) => {
   res.json({
-    ok: true
+    ok: true,
+    message: "PlagX upload route is working."
   });
 });
 
 /* ======================================================
-   POST /api/upload — USER UPLOAD
+   POST /api/upload
 
-   1 successful upload = 1 credit immediately
+   Supported:
+   PDF, DOC, DOCX, TXT
+
+   Maximum file size: 20 MB
+   1 successful upload = 1 credit
+
    Storage: UploadThing
 ====================================================== */
 
 router.post(
   "/upload",
-  upload.single("file"),
+  (req, res, next) => {
+    upload.single("file")(req, res, (err) => {
+      if (err) {
+        console.error("❌ MULTER ERROR:", err.message);
+
+        if (err instanceof multer.MulterError) {
+          if (err.code === "LIMIT_FILE_SIZE") {
+            return res.status(400).json({
+              error: "File too large",
+              message: "Maximum file size allowed is 20 MB."
+            });
+          }
+
+          return res.status(400).json({
+            error: "Upload error",
+            message: err.message
+          });
+        }
+
+        return res.status(400).json({
+          error: "Unsupported file type",
+          message: err.message
+        });
+      }
+
+      next();
+    });
+  },
 
   async (req, res) => {
-
     let creditReserved = false;
     let reservedUser = null;
 
     try {
-
       /* ================= FIREBASE AUTH ================= */
 
       if (!req.firebaseUser) {
@@ -64,37 +138,39 @@ router.post(
 
       const file = req.file;
 
-      const {
-        uid,
-        email
-      } = req.firebaseUser;
+      const { uid, email } = req.firebaseUser;
 
       /* ================= FILE CHECK ================= */
 
       if (!file) {
         return res.status(400).json({
           error: "File missing",
-          hint: "Check input name='file'"
+          hint: "Check input name='file'."
         });
       }
 
-      // Accept PDF and DOCX only.
-      const allowedMimeTypes = [
-        "application/pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-      ];
+      const filename = file.originalname.toLowerCase();
+      const extension = filename.slice(filename.lastIndexOf("."));
 
-      if (!allowedMimeTypes.includes(file.mimetype)) {
+      const allowedMimes = allowedFileTypes[extension];
+
+      if (!allowedMimes || !allowedMimes.includes(file.mimetype)) {
         return res.status(400).json({
           error: "Unsupported file type",
-          message: "Only PDF and DOCX files are allowed."
+          message: "Only PDF, DOC, DOCX and TXT files are allowed."
         });
       }
+
+      console.log("📄 FILE ACCEPTED:", {
+        filename: file.originalname,
+        extension,
+        mimeType: file.mimetype,
+        size: file.size
+      });
 
       /* ================= RESERVE 1 CREDIT ================= */
 
       reservedUser = await User.findOneAndUpdate(
-
         {
           $or: [
             { firebaseUid: uid },
@@ -123,12 +199,12 @@ router.post(
         {
           new: true
         }
-
       );
 
       if (!reservedUser) {
         return res.status(403).json({
-          error: "No credits available"
+          error: "No credits available",
+          message: "Please purchase credits to continue."
         });
       }
 
@@ -140,9 +216,7 @@ router.post(
         file: file.originalname
       });
 
-      /* ==================================================
-         UPLOAD TO UPLOADTHING
-      ================================================== */
+      /* ================= UPLOADTHING ================= */
 
       console.log("📤 Uploading to UploadThing:", {
         filename: file.originalname,
@@ -168,7 +242,7 @@ router.post(
       if (uploadResult.error || !uploadResult.data) {
         throw new Error(
           uploadResult.error?.message ||
-          "UploadThing upload failed"
+          "UploadThing upload failed."
         );
       }
 
@@ -188,38 +262,26 @@ router.post(
         size: uploadResult.data.size
       });
 
-      /* ==================================================
-         SAVE ORDER IN MONGODB
-      ================================================== */
+      /* ================= SAVE ORDER ================= */
 
       const order = await Order.create({
-
         firebaseUid: uid,
-
         email,
 
         filename: file.originalname,
-
         storedName: uploadKey,
-
         fileURL,
 
         status: "pending",
-
         processing: false,
-
         creditDeducted: true
-
       });
 
       console.log("✅ ORDER CREATED:", order._id);
 
-      /* ==================================================
-         DISCORD NOTIFICATION
-      ================================================== */
+      /* ================= DISCORD NOTIFICATION ================= */
 
       try {
-
         const discordMsg = await sendOrderToDiscord(order);
 
         if (discordMsg) {
@@ -228,24 +290,16 @@ router.post(
         }
 
         console.log("📨 Discord notification sent.");
-
       } catch (err) {
-
         console.error(
           "❌ Discord send failed:",
           err.message
         );
-
-        // Discord failure does not cancel the upload.
-
       }
 
-      /* ==================================================
-         SUCCESS RESPONSE
-      ================================================== */
+      /* ================= SUCCESS RESPONSE ================= */
 
       return res.json({
-
         success: true,
 
         orderId: order._id,
@@ -257,26 +311,16 @@ router.post(
         creditsRemaining: reservedUser.credits,
 
         message: "File uploaded successfully."
-
       });
 
     } catch (err) {
+      console.error("❌ UPLOAD ERROR:", err);
 
-      console.error(
-        "❌ UPLOAD ERROR:",
-        err
-      );
-
-      /* ==================================================
-         REFUND CREDIT IF UPLOAD FAILED
-      ================================================== */
+      /* ================= REFUND CREDIT ================= */
 
       if (creditReserved && reservedUser) {
-
         try {
-
           await User.updateOne(
-
             {
               _id: reservedUser._id
             },
@@ -287,7 +331,6 @@ router.post(
                 totalUsed: -1
               }
             }
-
           );
 
           console.log(
@@ -296,78 +339,57 @@ router.post(
           );
 
         } catch (refundError) {
-
           console.error(
             "❌ CREDIT REFUND FAILED:",
             refundError
           );
-
         }
-
       }
 
       return res.status(500).json({
-
         error: "Server error",
-
         details: err.message
-
       });
-
     }
-
   }
-
 );
 
 /* ======================================================
-   DELETE /api/delete/:id — USER DELETE ORDER
+   DELETE /api/delete/:id
+
+   USER DELETE ORDER
 ====================================================== */
 
 router.delete(
   "/delete/:id",
 
   async (req, res) => {
-
     try {
-
       if (!req.firebaseUser) {
         return res.status(401).json({
           message: "Unauthorized"
         });
       }
 
-      const {
-        uid,
-        email
-      } = req.firebaseUser;
+      const { uid, email } = req.firebaseUser;
 
       console.log("🔥 DELETE DEBUG:");
-
       console.log("User UID:", uid);
       console.log("User EMAIL:", email);
 
-      const test = await Order.findById(
-        req.params.id
-      );
+      const test = await Order.findById(req.params.id);
 
       console.log("Order found in DB:", test);
 
       /* ================= FIND USER ORDER ================= */
 
       const order = await Order.findOne({
-
         _id: req.params.id,
 
         $or: [
-          {
-            firebaseUid: uid
-          },
-          {
-            email
-          }
+          { firebaseUid: uid },
+          { email }
         ]
-
       });
 
       console.log(
@@ -384,7 +406,6 @@ router.delete(
       /* ================= MIGRATE OLD ORDER ================= */
 
       if (!order.firebaseUid) {
-
         order.firebaseUid = uid;
 
         await order.save();
@@ -393,7 +414,6 @@ router.delete(
           "Auto-linked order:",
           order._id
         );
-
       }
 
       /* ================= DELETE ORDER ================= */
@@ -406,30 +426,18 @@ router.delete(
       );
 
       return res.json({
-
         success: true,
-
-        message: "Order deleted successfully"
-
+        message: "Order deleted successfully."
       });
 
     } catch (err) {
-
-      console.error(
-        "❌ DELETE ERROR:",
-        err
-      );
+      console.error("❌ DELETE ERROR:", err);
 
       return res.status(500).json({
-
         error: "Failed to delete order"
-
       });
-
     }
-
   }
-
 );
 
 export default router;
