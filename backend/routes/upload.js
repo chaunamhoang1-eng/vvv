@@ -24,10 +24,7 @@ const router = express.Router();
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
 const allowedFileTypes = {
-  ".pdf": [
-    "application/pdf",
-    "application/x-pdf"
-  ],
+  ".pdf": ["application/pdf", "application/x-pdf"],
   ".doc": [
     "application/msword",
     "application/vnd.ms-word"
@@ -35,24 +32,28 @@ const allowedFileTypes = {
   ".docx": [
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   ],
-  ".txt": [
-    "text/plain"
-  ]
+  ".txt": ["text/plain"]
 };
 
-/* ================= DEFAULT EXCLUSIONS ================= */
+/* ================= DEFAULT REPORT SETTINGS ================= */
 
 const DEFAULT_EXCLUSIONS = {
-  bibliography: true,
+  bibliography: false,
   quotes: false,
   citations: false,
   abstract: false,
   methods: false,
+
+  check_internet: true,
+  check_publications: true,
+  check_student_papers: false,
+
   min_match_words: 0,
+  min_source_words: 0,
   min_source_percent: 0
 };
 
-/* ================= VALIDATE EXCLUSIONS ================= */
+/* ================= VALIDATE REPORT SETTINGS ================= */
 
 function parseExclusions(value) {
   if (value === undefined || value === null || value === "") {
@@ -65,7 +66,7 @@ function parseExclusions(value) {
     try {
       parsed = JSON.parse(value);
     } catch {
-      throw new Error("Invalid exclusions JSON.");
+      throw new Error("Invalid report settings JSON.");
     }
   }
 
@@ -74,17 +75,20 @@ function parseExclusions(value) {
     parsed === null ||
     Array.isArray(parsed)
   ) {
-    throw new Error("Exclusions must be a valid object.");
+    throw new Error("Report settings must be a valid object.");
   }
 
-  const exclusions = { ...DEFAULT_EXCLUSIONS };
+  const settings = { ...DEFAULT_EXCLUSIONS };
 
   const booleanFields = [
     "bibliography",
     "quotes",
     "citations",
     "abstract",
-    "methods"
+    "methods",
+    "check_internet",
+    "check_publications",
+    "check_student_papers"
   ];
 
   for (const field of booleanFields) {
@@ -93,20 +97,27 @@ function parseExclusions(value) {
         throw new Error(`${field} must be true or false.`);
       }
 
-      exclusions[field] = parsed[field];
+      settings[field] = parsed[field];
     }
   }
 
-  if (parsed.min_match_words !== undefined) {
-    const number = Number(parsed.min_match_words);
+  const integerFields = [
+    "min_match_words",
+    "min_source_words"
+  ];
 
-    if (!Number.isInteger(number) || number < 0) {
-      throw new Error(
-        "min_match_words must be a non-negative integer."
-      );
+  for (const field of integerFields) {
+    if (parsed[field] !== undefined) {
+      const number = Number(parsed[field]);
+
+      if (!Number.isInteger(number) || number < 0) {
+        throw new Error(
+          `${field} must be a non-negative integer.`
+        );
+      }
+
+      settings[field] = number;
     }
-
-    exclusions.min_match_words = number;
   }
 
   if (parsed.min_source_percent !== undefined) {
@@ -118,14 +129,14 @@ function parseExclusions(value) {
       number > 100
     ) {
       throw new Error(
-        "min_source_percent must be between 0 and 100."
+        "Minimum source percentage must be between 0 and 100."
       );
     }
 
-    exclusions.min_source_percent = number;
+    settings.min_source_percent = number;
   }
 
-  return exclusions;
+  return settings;
 }
 
 /* ================= MULTER ================= */
@@ -220,7 +231,6 @@ router.post(
       }
 
       const file = req.file;
-
       const { uid, email } = req.firebaseUser;
 
       /* ================= FILE CHECK ================= */
@@ -251,7 +261,7 @@ router.post(
         size: file.size
       });
 
-      /* ================= REPORT EXCLUSIONS ================= */
+      /* ================= REPORT SETTINGS ================= */
 
       let exclusions;
 
@@ -264,7 +274,7 @@ router.post(
         });
       }
 
-      console.log("📋 REPORT EXCLUSIONS:", exclusions);
+      console.log("📋 REPORT SETTINGS:", exclusions);
 
       /* ================= RESERVE 1 CREDIT ================= */
 
@@ -374,14 +384,19 @@ router.post(
         processing: false,
         creditDeducted: true,
 
-        // Save user's report settings with this order
         exclusions: {
           bibliography: exclusions.bibliography,
           quotes: exclusions.quotes,
           citations: exclusions.citations,
           abstract: exclusions.abstract,
           methods: exclusions.methods,
+
+          check_internet: exclusions.check_internet,
+          check_publications: exclusions.check_publications,
+          check_student_papers: exclusions.check_student_papers,
+
           min_match_words: exclusions.min_match_words,
+          min_source_words: exclusions.min_source_words,
           min_source_percent: exclusions.min_source_percent
         }
       });
@@ -414,17 +429,11 @@ router.post(
 
       return res.json({
         success: true,
-
         orderId: order._id,
-
         fileURL,
-
         filename: file.originalname,
-
         creditsRemaining: reservedUser.credits,
-
         exclusions: order.exclusions,
-
         message: "File uploaded successfully."
       });
 
@@ -471,7 +480,6 @@ router.post(
 
 /* ======================================================
    DELETE /api/delete/:id
-
    USER DELETE ORDER
 ====================================================== */
 
