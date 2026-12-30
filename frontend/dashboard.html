@@ -43,9 +43,19 @@
         <label class="drop-zone" for="fileInput" id="dropZone">
           <span class="upload-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></span>
           <strong>Drag & drop your document</strong><span class="drop-subtitle">or tap to browse files</span>
-          <span class="file-tags"><span>DOCX</span><span>DOC</span><span>TXT</span></span>
+          <span class="file-tags">
+  <span>PDF</span>
+  <span>DOCX</span>
+  <span>DOC</span>
+  <span>TXT</span>
+</span>
           <span class="browse-button">Browse files</span><span class="selected-file" id="selectedFileName">No file selected</span>
-          <input type="file" id="fileInput" name="file" accept=".doc,.docx,.txt" required>
+          <input
+  type="file"
+  id="fileInput"
+  name="file"
+  accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+/>
         </label>
         <div class="upload-form-footer"><span class="privacy-note">♧ Files are handled securely for your report.</span><button type="submit" class="submit-analysis" id="uploadButton">Submit for analysis <span>→</span></button></div>
       </form>
