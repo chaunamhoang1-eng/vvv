@@ -21,27 +21,112 @@ const router = express.Router();
 
 /* ================= FILE CONFIGURATION ================= */
 
-const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
 const allowedFileTypes = {
   ".pdf": [
     "application/pdf",
     "application/x-pdf"
   ],
-
   ".doc": [
     "application/msword",
     "application/vnd.ms-word"
   ],
-
   ".docx": [
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   ],
-
   ".txt": [
     "text/plain"
   ]
 };
+
+/* ================= DEFAULT EXCLUSIONS ================= */
+
+const DEFAULT_EXCLUSIONS = {
+  bibliography: true,
+  quotes: false,
+  citations: false,
+  abstract: false,
+  methods: false,
+  min_match_words: 0,
+  min_source_percent: 0
+};
+
+/* ================= VALIDATE EXCLUSIONS ================= */
+
+function parseExclusions(value) {
+  if (value === undefined || value === null || value === "") {
+    return { ...DEFAULT_EXCLUSIONS };
+  }
+
+  let parsed = value;
+
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      throw new Error("Invalid exclusions JSON.");
+    }
+  }
+
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    Array.isArray(parsed)
+  ) {
+    throw new Error("Exclusions must be a valid object.");
+  }
+
+  const exclusions = { ...DEFAULT_EXCLUSIONS };
+
+  const booleanFields = [
+    "bibliography",
+    "quotes",
+    "citations",
+    "abstract",
+    "methods"
+  ];
+
+  for (const field of booleanFields) {
+    if (parsed[field] !== undefined) {
+      if (typeof parsed[field] !== "boolean") {
+        throw new Error(`${field} must be true or false.`);
+      }
+
+      exclusions[field] = parsed[field];
+    }
+  }
+
+  if (parsed.min_match_words !== undefined) {
+    const number = Number(parsed.min_match_words);
+
+    if (!Number.isInteger(number) || number < 0) {
+      throw new Error(
+        "min_match_words must be a non-negative integer."
+      );
+    }
+
+    exclusions.min_match_words = number;
+  }
+
+  if (parsed.min_source_percent !== undefined) {
+    const number = Number(parsed.min_source_percent);
+
+    if (
+      !Number.isFinite(number) ||
+      number < 0 ||
+      number > 100
+    ) {
+      throw new Error(
+        "min_source_percent must be between 0 and 100."
+      );
+    }
+
+    exclusions.min_source_percent = number;
+  }
+
+  return exclusions;
+}
 
 /* ================= MULTER ================= */
 
@@ -83,17 +168,15 @@ router.get("/upload-test", (req, res) => {
 /* ======================================================
    POST /api/upload
 
-   Supported:
-   PDF, DOC, DOCX, TXT
-
-   Maximum file size: 20 MB
+   Supported: PDF, DOC, DOCX, TXT
+   Maximum size: 20 MB
    1 successful upload = 1 credit
-
    Storage: UploadThing
 ====================================================== */
 
 router.post(
   "/upload",
+
   (req, res, next) => {
     upload.single("file")(req, res, (err) => {
       if (err) {
@@ -167,6 +250,21 @@ router.post(
         mimeType: file.mimetype,
         size: file.size
       });
+
+      /* ================= REPORT EXCLUSIONS ================= */
+
+      let exclusions;
+
+      try {
+        exclusions = parseExclusions(req.body?.exclusions);
+      } catch (validationError) {
+        return res.status(400).json({
+          error: "Invalid report settings",
+          message: validationError.message
+        });
+      }
+
+      console.log("📋 REPORT EXCLUSIONS:", exclusions);
 
       /* ================= RESERVE 1 CREDIT ================= */
 
@@ -274,10 +372,24 @@ router.post(
 
         status: "pending",
         processing: false,
-        creditDeducted: true
+        creditDeducted: true,
+
+        // Save user's report settings with this order
+        exclusions: {
+          bibliography: exclusions.bibliography,
+          quotes: exclusions.quotes,
+          citations: exclusions.citations,
+          abstract: exclusions.abstract,
+          methods: exclusions.methods,
+          min_match_words: exclusions.min_match_words,
+          min_source_percent: exclusions.min_source_percent
+        }
       });
 
-      console.log("✅ ORDER CREATED:", order._id);
+      console.log("✅ ORDER CREATED:", {
+        orderId: order._id,
+        exclusions: order.exclusions
+      });
 
       /* ================= DISCORD NOTIFICATION ================= */
 
@@ -290,6 +402,7 @@ router.post(
         }
 
         console.log("📨 Discord notification sent.");
+
       } catch (err) {
         console.error(
           "❌ Discord send failed:",
@@ -309,6 +422,8 @@ router.post(
         filename: file.originalname,
 
         creditsRemaining: reservedUser.credits,
+
+        exclusions: order.exclusions,
 
         message: "File uploaded successfully."
       });
@@ -377,10 +492,6 @@ router.delete(
       console.log("User UID:", uid);
       console.log("User EMAIL:", email);
 
-      const test = await Order.findById(req.params.id);
-
-      console.log("Order found in DB:", test);
-
       /* ================= FIND USER ORDER ================= */
 
       const order = await Order.findOne({
@@ -392,10 +503,7 @@ router.delete(
         ]
       });
 
-      console.log(
-        "Matched Order for deletion:",
-        order
-      );
+      console.log("Matched Order for deletion:", order);
 
       if (!order) {
         return res.status(404).json({
@@ -407,7 +515,6 @@ router.delete(
 
       if (!order.firebaseUid) {
         order.firebaseUid = uid;
-
         await order.save();
 
         console.log(
