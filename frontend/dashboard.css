@@ -1161,3 +1161,370 @@ body.light .px-file-icon { background:#f1f4f8; }
 body.light .px-score-ring { background:radial-gradient(circle,#fff 63%,transparent 65%),conic-gradient(#36b9ef calc(var(--pct)*1%),#e1e6ec 0); }
 body.light .px-score.ai .px-score-ring { background:radial-gradient(circle,#fff 63%,transparent 65%),conic-gradient(#31c3d2 calc(var(--pct)*1%),#e1e6ec 0); }
 body.light .px-score-ring b { color:#202335; }
+
+/* =====================================================
+   PLAGX MOBILE UI — STUDYSOLUTIONS INSPIRED
+   Add at the VERY END of dashboard.css
+===================================================== */
+
+@media (max-width: 600px) {
+
+  html, body {
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  .study-topbar {
+    height: 68px;
+    padding: 0 16px;
+    justify-content: space-between;
+  }
+
+  .study-brand {
+    font-size: 17px;
+    gap: 9px;
+  }
+
+  .brand-mark {
+    width: 37px;
+    height: 37px;
+    border-radius: 12px;
+  }
+
+  .topbar-actions {
+    gap: 7px;
+  }
+
+  .top-icon {
+    padding: 9px 11px;
+    border-radius: 10px;
+    font-size: 12px;
+  }
+
+  .study-main {
+    width: calc(100% - 28px);
+    margin: 22px auto 45px;
+  }
+
+  .page-kicker {
+    margin-bottom: 10px;
+    font-size: 9px;
+  }
+
+  .page-heading {
+    gap: 15px;
+    margin-bottom: 20px;
+  }
+
+  .page-heading h1 {
+    font-size: 23px;
+    line-height: 1.3;
+  }
+
+  .page-heading p {
+    font-size: 12px;
+  }
+
+  /* Upload panel */
+
+  .upload-panel-study {
+    padding: 17px;
+    border-radius: 18px;
+    margin-bottom: 14px;
+  }
+
+  .upload-panel-heading {
+    margin-bottom: 17px;
+    gap: 8px;
+  }
+
+  .upload-panel-heading h2 {
+    font-size: 17px;
+  }
+
+  .upload-panel-heading p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .secure-pill {
+    font-size: 10px;
+    padding: 6px 10px;
+  }
+
+  .drop-zone {
+    min-height: 205px;
+    padding: 17px 10px;
+    gap: 10px;
+    border-radius: 13px;
+  }
+
+  .upload-symbol {
+    width: 43px;
+    height: 43px;
+  }
+
+  .drop-zone strong {
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .drop-subtitle {
+    font-size: 11px;
+  }
+
+  .file-tags {
+    gap: 6px;
+  }
+
+  .file-tags span {
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+
+  .browse-button {
+    padding: 9px 17px;
+    border-radius: 20px;
+  }
+
+  .selected-file {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  /* Report Settings */
+
+  .report-settings {
+    margin: 13px 0;
+    padding: 0;
+    border-radius: 12px;
+    background: transparent;
+  }
+
+  .report-settings > details {
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 0 14px;
+    background: var(--panel2);
+  }
+
+  .report-settings summary {
+    min-height: 54px;
+    padding: 12px 0;
+    font-size: 14px;
+  }
+
+  .settings-content {
+    padding: 5px 0 15px;
+  }
+
+  .settings-content h3 {
+    font-size: 13px;
+    margin: 16px 0 10px;
+  }
+
+  .settings-grid {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    margin-bottom: 19px;
+  }
+
+  .setting-card {
+    min-height: 65px;
+    padding: 11px;
+    border-radius: 10px;
+  }
+
+  .setting-info strong {
+    font-size: 13px;
+  }
+
+  .setting-info small {
+    font-size: 11px;
+  }
+
+  .setting-switch {
+    width: 43px;
+    height: 26px;
+  }
+
+  .setting-switch::after {
+    width: 18px;
+    height: 18px;
+  }
+
+  .setting-card input:checked + .setting-switch::after {
+    transform: translateX(17px);
+  }
+
+  .threshold-card {
+    min-height: 95px;
+  }
+
+  .threshold-input input {
+    width: 85px;
+    padding: 8px;
+    font-size: 14px;
+  }
+
+  .advanced-settings {
+    width: 100%;
+  }
+
+  .advanced-content {
+    flex-direction: column;
+  }
+
+  .advanced-content .setting-card {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .settings-note {
+    margin-top: 18px;
+    font-size: 11px;
+  }
+
+  /* Submit area */
+
+  .upload-form-footer {
+    margin-top: 15px;
+    gap: 13px;
+  }
+
+  .privacy-note {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .submit-analysis {
+    width: 100%;
+    min-height: 48px;
+    border-radius: 11px;
+    font-size: 13px;
+  }
+
+  /* Submission history */
+
+  .history-section {
+    padding: 18px 14px;
+    border-radius: 18px;
+  }
+
+  .history-heading {
+    margin-bottom: 18px;
+    gap: 12px;
+  }
+
+  .history-heading h2 {
+    font-size: 20px;
+  }
+
+  .history-heading p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .history-count {
+    font-size: 10px;
+    padding: 7px 10px;
+  }
+
+  .history-table-wrap {
+    overflow: visible;
+  }
+
+  .history-table {
+    min-width: 0;
+    width: 100%;
+    border-spacing: 0 12px;
+  }
+
+  /* Existing report cards */
+
+  .px-report-card {
+    width: 100%;
+    min-width: 0;
+    padding: 14px;
+    border-radius: 16px;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .px-document {
+    min-width: 0;
+    gap: 10px;
+  }
+
+  .px-file-icon {
+    width: 39px;
+    height: 39px;
+    flex-basis: 39px;
+  }
+
+  .px-doc-copy strong {
+    font-size: 13px;
+    max-width: 180px;
+  }
+
+  .px-doc-copy small {
+    font-size: 11px;
+  }
+
+  .px-score {
+    gap: 7px;
+  }
+
+  .px-score-ring {
+    width: 43px;
+    height: 43px;
+    min-width: 43px;
+    font-size: 11px;
+  }
+
+  .pagination-wrapper {
+    margin-top: 15px;
+    gap: 12px;
+  }
+
+  .pagination {
+    width: 100%;
+  }
+
+  .pagination button {
+    min-width: 32px;
+    height: 32px;
+  }
+
+}
+
+/* Extra-small mobile devices */
+
+@media (max-width: 380px) {
+
+  .study-main {
+    width: calc(100% - 20px);
+  }
+
+  .upload-panel-study {
+    padding: 13px;
+  }
+
+  .history-section {
+    padding: 14px 10px;
+  }
+
+  .px-report-card {
+    padding: 11px;
+  }
+
+  .px-doc-copy strong {
+    max-width: 135px;
+  }
+
+  .top-icon {
+    padding: 8px;
+  }
+
+}
