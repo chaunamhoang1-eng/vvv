@@ -61,7 +61,159 @@
       </form>
     </section>
 
-    <section class="report-settings"><details><summary><span>☷</span> Report Settings <span class="settings-chevron">⌄</span></summary><div class="settings-content">Your existing report processing settings are applied automatically.</div></details></section>
+    
+<section class="report-settings" id="reportSettings">
+  <details open>
+    <summary>
+      <span>☷</span>
+      Report Settings
+      <span class="settings-chevron">⌄</span>
+    </summary>
+
+    <div class="settings-content">
+
+      <!-- Content Exclusions -->
+      <h3>Content Exclusions</h3>
+
+      <div class="settings-grid">
+
+        <label class="setting-card">
+          <span class="setting-info">
+            <strong>Bibliography</strong>
+            <small>Exclude the references section</small>
+          </span>
+          <input type="checkbox" id="excludeBibliography">
+          <span class="setting-switch"></span>
+        </label>
+
+        <label class="setting-card">
+          <span class="setting-info">
+            <strong>Quotes</strong>
+            <small>Exclude quoted text</small>
+          </span>
+          <input type="checkbox" id="excludeQuotes">
+          <span class="setting-switch"></span>
+        </label>
+
+        <label class="setting-card">
+          <span class="setting-info">
+            <strong>Citations</strong>
+            <small>Exclude in-text citations</small>
+          </span>
+          <input type="checkbox" id="excludeCitations">
+          <span class="setting-switch"></span>
+        </label>
+
+      </div>
+
+      <!-- Sources Checked -->
+      <h3>Sources Checked</h3>
+
+      <div class="settings-grid">
+
+        <label class="setting-card">
+          <span class="setting-info">
+            <strong>Internet</strong>
+            <small>Websites and archives</small>
+          </span>
+          <input type="checkbox" id="checkInternet" checked>
+          <span class="setting-switch"></span>
+        </label>
+
+        <label class="setting-card">
+          <span class="setting-info">
+            <strong>Publications</strong>
+            <small>Journals and books</small>
+          </span>
+          <input type="checkbox" id="checkPublications" checked>
+          <span class="setting-switch"></span>
+        </label>
+
+        <label class="setting-card setting-disabled">
+          <span class="setting-info">
+            <strong>Student Papers ⓘ</strong>
+            <small>Not checked</small>
+          </span>
+          <input type="checkbox" disabled>
+          <span class="setting-switch"></span>
+        </label>
+
+      </div>
+
+      <!-- Size Thresholds -->
+      <h3>Size Thresholds</h3>
+
+      <div class="settings-grid">
+
+        <label class="setting-card threshold-card">
+          <span class="setting-info">
+            <strong>Minimum Match Words</strong>
+            <small>Ignore matches smaller than</small>
+            <span class="threshold-input">
+              <input type="number" id="minMatchWords" value="0" min="0">
+              <small>words</small>
+            </span>
+          </span>
+        </label>
+
+        <label class="setting-card threshold-card">
+          <span class="setting-info">
+            <strong>Minimum Source Words</strong>
+            <small>Ignore sources smaller than</small>
+            <span class="threshold-input">
+              <input type="number" id="minSourceWords" value="0" min="0">
+              <small>words</small>
+            </span>
+          </span>
+        </label>
+
+        <label class="setting-card threshold-card">
+          <span class="setting-info">
+            <strong>Minimum Source %</strong>
+            <small>Ignore sources below</small>
+            <span class="threshold-input">
+              <input type="number" id="minSourcePercent" value="0" min="0" max="100">
+              <small>%</small>
+            </span>
+          </span>
+        </label>
+
+      </div>
+
+      <!-- Advanced Settings -->
+      <details class="advanced-settings">
+        <summary>Show Advanced Settings <span>⌄</span></summary>
+
+        <div class="advanced-content">
+
+          <label class="setting-card">
+            <span class="setting-info">
+              <strong>Abstract</strong>
+              <small>Exclude abstract section</small>
+            </span>
+            <input type="checkbox" id="excludeAbstract">
+            <span class="setting-switch"></span>
+          </label>
+
+          <label class="setting-card">
+            <span class="setting-info">
+              <strong>Methods</strong>
+              <small>Exclude methodology section</small>
+            </span>
+            <input type="checkbox" id="excludeMethods">
+            <span class="setting-switch"></span>
+          </label>
+
+        </div>
+      </details>
+
+      <p class="settings-note">
+        ♧ Files are never added to Turnitin repositories.
+      </p>
+
+    </div>
+  </details>
+</section>
 
     <section class="history-section results-section" id="history">
       <div class="history-heading"><div><h2>Submission History</h2><p>View and manage your Turnitin submissions</p></div><span class="history-count" id="historyCount">YOUR REPORTS</span></div>
