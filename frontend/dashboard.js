@@ -1,3 +1,9 @@
+
+/* =========================================================
+   PLAGX DASHBOARD - COMPLETE JAVASCRIPT
+   Firebase 12.7.0
+========================================================= */
+
 import {
   initializeApp,
   getApps
@@ -669,6 +675,13 @@ function createReportRow(report) {
     status === "Completed" &&
     Boolean(getReportURL(report, "ai"));
 
+  // Studio opens with this submission selected. The Studio page should
+  // read reportId from the query string and load the flagged text securely.
+  const showStudioButton =
+    status === "Completed" &&
+    Boolean(id) &&
+    Boolean(getReportURL(report, "ai"));
+
   const submitted = formatDate(
     report.createdAt || report.created_at || report.date
   );
@@ -718,6 +731,19 @@ function createReportRow(report) {
             ${externalLinkIcon()}
             View
           </button>
+
+          ${showStudioButton ? `
+            <button
+              class="plagx-studio-button"
+              type="button"
+              title="Open flagged text in PlagX Studio"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m15 4 5 5"/><path d="M4 20l4.5-1 11-11a2.12 2.12 0 0 0-3-3l-11 11L4 20Z"/><path d="m13.5 5.5 5 5"/>
+              </svg>
+              Open in Studio
+            </button>
+          ` : ""}
 
           ${showHighlightedDownload ? `
             <button
@@ -776,6 +802,12 @@ function createReportRow(report) {
     ?.addEventListener("click", () => {
       if (viewAvailable) viewReport(id);
       else showToast("Report link is not available yet.");
+    });
+
+  row.querySelector(".plagx-studio-button")
+    ?.addEventListener("click", () => {
+      const studioURL = `/studio?reportId=${encodeURIComponent(id)}`;
+      window.location.href = studioURL;
     });
 
   row.querySelector(".plagx-highlight-button")
@@ -1605,6 +1637,34 @@ style.textContent = `
   cursor:not-allowed;
 }
 
+
+/* =========================================================
+   PLAGX STUDIO BUTTON
+========================================================= */
+
+.plagx-studio-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:42px;
+  padding:0 14px;
+  color:#34d399;
+  background:rgba(16,185,129,.10);
+  border:1px solid rgba(16,185,129,.30);
+  border-radius:11px;
+  font-size:13px;
+  font-weight:650;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:.2s ease;
+}
+
+.plagx-studio-button:hover {
+  color:#fff;
+  background:#059669;
+  border-color:#059669;
+}
 
 /* =========================================================
    HIGHLIGHTED PDF DOWNLOAD BUTTON
