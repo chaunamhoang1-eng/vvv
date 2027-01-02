@@ -1,9 +1,3 @@
-
-/* =========================================================
-   PLAGX DASHBOARD - COMPLETE JAVASCRIPT
-   Firebase 12.7.0
-========================================================= */
-
 import {
   initializeApp,
   getApps
