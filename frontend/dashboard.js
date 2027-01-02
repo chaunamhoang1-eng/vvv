@@ -337,6 +337,42 @@ function getScore(report, type) {
 }
 
 
+/* =========================================================
+   DETECT UNKNOWN AI SCORE (*%)
+========================================================= */
+
+function hasUnknownAIStarScore(report) {
+  const candidates = [
+    report.ai,
+    report.aiScore,
+    report.aiPercentage,
+    report.aiDetection,
+    report.aiReport?.percentage,
+    report.aiReport?.score,
+    report.aiReport?.aiPercentage,
+    report.parts?.ai?.score,
+    report.parts?.ai?.percentage,
+    report.results?.ai?.score,
+    report.results?.ai?.percentage,
+    report.providerResponse?.ai,
+    report.providerResponse?.parts?.ai?.score,
+    report.result?.ai,
+    report.response?.ai
+  ];
+
+  return candidates.some(value => {
+    if (typeof value === "object" && value !== null) {
+      value =
+        value.percentage ??
+        value.score ??
+        value.value ??
+        value.result;
+    }
+
+    return typeof value === "string" && value.trim() === "*%";
+  });
+}
+
 function getReportStatus(report) {
   const status = String(
     report.providerStatus ||
@@ -449,6 +485,97 @@ function viewReport(id) {
 }
 
 /* =========================================================
+   DOWNLOAD HIGHLIGHTED AI REPORT
+========================================================= */
+
+async function downloadHighlightedAIReport(id, button) {
+  const report = window.plagxReports.find(
+    item => String(getReportId(item)) === String(id)
+  );
+
+  if (!report) {
+    showToast("Report not found.");
+    return;
+  }
+
+  const reportURL = getReportURL(report, "ai");
+
+  if (!reportURL) {
+    showToast("AI report download link is not available.");
+    return;
+  }
+
+  if (button?.disabled) return;
+
+  const originalText = button?.innerHTML;
+
+  try {
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Preparing PDF...";
+    }
+
+    const user = auth.currentUser;
+    if (!user) throw new Error("Please log in again.");
+
+    const token = await user.getIdToken();
+    const downloadURL = new URL(reportURL);
+    downloadURL.searchParams.set("highlights", "1");
+
+    const headers = new Headers();
+    if (downloadURL.origin === window.location.origin) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    const response = await fetch(downloadURL.toString(), {
+      method: "GET",
+      headers,
+      credentials: downloadURL.origin === window.location.origin
+        ? "same-origin"
+        : "omit"
+    });
+
+    if (!response.ok) {
+      throw new Error(`Download failed (${response.status})`);
+    }
+
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("The downloaded PDF is empty.");
+
+    const highlightsApplied =
+      String(response.headers.get("X-Highlights") || "").toLowerCase() === "applied";
+
+    const filename = highlightsApplied
+      ? "Report (highlights).pdf"
+      : "Report.pdf";
+
+    const blobURL = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = blobURL;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(blobURL), 1000);
+
+    showToast(
+      highlightsApplied
+        ? "Highlighted PDF downloaded successfully."
+        : "PDF downloaded, but highlights were not applied."
+    );
+  } catch (error) {
+    console.error("Highlighted PDF download failed:", error);
+    showToast(error.message || "Unable to download highlighted PDF.");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = originalText;
+    }
+  }
+}
+
+/* =========================================================
    CIRCULAR SCORE INDICATORS
 ========================================================= */
 
@@ -535,20 +662,21 @@ function externalLinkIcon() {
 
 function createReportRow(report) {
   const row = document.createElement("tr");
-
   row.className = "plagx-report-table-row";
 
   const id = getReportId(report);
   const filename = getFilename(report);
   const status = getReportStatus(report);
-
   const aiScore = getScore(report, "ai");
   const similarityScore = getScore(report, "similarity");
 
+  const showHighlightedDownload =
+    hasUnknownAIStarScore(report) &&
+    status === "Completed" &&
+    Boolean(getReportURL(report, "ai"));
+
   const submitted = formatDate(
-    report.createdAt ||
-    report.created_at ||
-    report.date
+    report.createdAt || report.created_at || report.date
   );
 
   const statusClass = {
@@ -557,37 +685,28 @@ function createReportRow(report) {
     Failed: "failed"
   }[status];
 
-  const viewAvailable = Boolean(getViewerURL(report));
+  const viewAvailable = Boolean(
+    getViewerURL(report) ||
+    getReportURL(report, "plag") ||
+    getReportURL(report, "ai")
+  );
 
   row.innerHTML = `
     <td colspan="5">
-
       <div class="plagx-report-card">
-
         <div class="plagx-document">
-
-          <div class="plagx-file-icon">
-            ${documentIcon()}
-          </div>
-
+          <div class="plagx-file-icon">${documentIcon()}</div>
           <div class="plagx-document-info">
-
             <strong title="${escapeHTML(filename)}">
               ${escapeHTML(filename)}
             </strong>
-
             <span>${escapeHTML(submitted)}</span>
-
           </div>
-
         </div>
 
         <div class="plagx-score-area">
-
           ${scoreCircle(similarityScore, "Similarity")}
-
           ${scoreCircle(aiScore, "AI")}
-
         </div>
 
         <div class="plagx-report-status ${statusClass}">
@@ -596,7 +715,6 @@ function createReportRow(report) {
         </div>
 
         <div class="plagx-report-actions">
-
           <button
             class="plagx-view-button"
             type="button"
@@ -606,6 +724,31 @@ function createReportRow(report) {
             ${externalLinkIcon()}
             View
           </button>
+
+          ${showHighlightedDownload ? `
+            <button
+              class="plagx-highlight-button"
+              type="button"
+              title="Download AI report with highlighted flagged text"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <path d="m7 10 5 5 5-5"/>
+                <path d="M12 15V3"/>
+              </svg>
+              Download Highlighted PDF
+            </button>
+          ` : ""}
 
           <button
             class="plagx-delete-button"
@@ -630,21 +773,20 @@ function createReportRow(report) {
               <path d="M14 11v5"></path>
             </svg>
           </button>
-
         </div>
-
       </div>
-
     </td>
   `;
 
   row.querySelector(".plagx-view-button")
     ?.addEventListener("click", () => {
-      if (viewAvailable) {
-        viewReport(id);
-      } else {
-        showToast("Report link is not available yet.");
-      }
+      if (viewAvailable) viewReport(id);
+      else showToast("Report link is not available yet.");
+    });
+
+  row.querySelector(".plagx-highlight-button")
+    ?.addEventListener("click", event => {
+      downloadHighlightedAIReport(id, event.currentTarget);
     });
 
   row.querySelector(".plagx-delete-button")
@@ -1469,6 +1611,40 @@ style.textContent = `
   cursor:not-allowed;
 }
 
+
+/* =========================================================
+   HIGHLIGHTED PDF DOWNLOAD BUTTON
+========================================================= */
+
+.plagx-highlight-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:42px;
+  padding:0 14px;
+  color:#a78bfa;
+  background:rgba(139,92,246,.10);
+  border:1px solid rgba(139,92,246,.30);
+  border-radius:11px;
+  font-size:13px;
+  font-weight:650;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:.2s ease;
+}
+
+.plagx-highlight-button:hover:not(:disabled) {
+  color:#fff;
+  background:#7655e9;
+  border-color:#7655e9;
+}
+
+.plagx-highlight-button:disabled {
+  opacity:.55;
+  cursor:wait;
+}
+
 .plagx-delete-button {
   width:42px;
   height:42px;
@@ -1566,6 +1742,11 @@ style.textContent = `
 
   .plagx-view-button {
     flex:1;
+  }
+
+  .plagx-highlight-button {
+    flex:1 1 100%;
+    width:100%;
   }
 
   .plagx-delete-button {
